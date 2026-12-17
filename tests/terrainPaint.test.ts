@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { alignFandangoRails } from '../src/fandangoRails.ts'
 import { banks, boulders, divots, leftDip, leftRise, washboard } from '../src/terrainPaint.ts'
-import { isDrivable, sampleHeight, world } from '../src/track.ts'
+import { elevation, isDrivable, sampleHeight, world } from '../src/track.ts'
+
+test('the projected Fandango rail corrections leave all three approaches open', () => {
+  const rail = new Float32Array(256 * 192)
+  // Start with solid overhangs to exercise both cuts in the upper wall.
+  rail.fill(1, 32 * 256, 54 * 256)
+  alignFandangoRails(rail, new Float32Array(rail.length))
+  for (const [left, right, top, bottom] of [[48, 64, 32, 54], [176, 208, 32, 54], [36, 88, 87, 110]]) {
+    for (let x = left; x < right; x++) {
+      let thickness = 0
+      for (let row = top; row < bottom; row++) thickness += rail[row * 256 + x]
+      if (top === 87) assert.ok(Math.abs(thickness - 6) < .001)
+      else assert.ok(thickness >= 6)
+      for (let y = 98; y < 242; y++) {
+        if (!isDrivable(x, y)) continue
+        const row = Math.round(y - elevation(x, y) - 40)
+        if (row >= top && row < bottom) assert.ok(rail[row * 256 + x] < .5, `rail at ${x},${y}`)
+      }
+    }
+  }
+})
 
 test('rock and divot centers sit on reachable slope cells, including flat-looking ground', () => {
   for (const [x, y] of [...boulders, ...divots]) {

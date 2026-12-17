@@ -1,5 +1,9 @@
 # Local cartridge and reference material
 *.[nN][eE][sS]
+*.[sS][fF][cC]
+*.[sS][mM][cC]
+/roms/
+/reference-assets/
 /stage-1-screenshot.png
 gameplay.mov
 /src/generated/

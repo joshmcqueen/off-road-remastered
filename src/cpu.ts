@@ -1,5 +1,5 @@
 import type { Race } from './race.ts'
-import { direction } from './physics.ts'
+import { pursue, sectors, trace } from './pursuit.ts'
 import { isDrivable, route } from './track.ts'
 import type { Input, State } from './types.ts'
 
@@ -17,39 +17,10 @@ const points = [
   zone(8, 0, 1), [175, 146], [162, 151], zone(9), [149, 176], [151, 183], [158, 188],
   zone(10), [215, 189], [228, 191], [233, 196], zone(11, 4), [226, 215], [216, 224], [206, 226],
 ]
-const line = points.map(([x, y], i) => {
-  const [x2, y2] = points[(i + 1) % points.length]
-  const dx = x2 - x, dy = y2 - y
-  const length = Math.hypot(dx, dy)
-  return { x, y, dx: dx / length, dy: dy / length, length }
-})
-
-// Reacquire the nearest part of the circuit each tick so a collision
-// can't leave a driver chasing a waypoint behind them.
-function ahead(s: State, look: number) {
-  let best = Infinity, segment = 0, distance = 0
-  for (let i = 0; i < line.length; i++) {
-    const { x, y, dx, dy, length } = line[i]
-    const t = Math.max(0, Math.min(length, (s.x - x) * dx + (s.y - y) * dy))
-    const d = (s.x - x - t * dx) ** 2 + (s.y - y - t * dy) ** 2
-    if (d < best) {
-      best = d
-      segment = i
-      distance = t + look
-    }
-  }
-  while (distance > line[segment].length) {
-    distance -= line[segment].length
-    segment = (segment + 1) % line.length
-  }
-  const { x, y, dx, dy } = line[segment]
-  return { x: x + dx * distance, y: y + dy * distance, dx, dy }
-}
+const fandango = trace(points.map(([x, y]) => ({ x, y })))
 
 // The center limits are rasterized. When pinned against a staircase in
 // that mask, steer into the closest clear sector instead of sawing at the wall.
-const sectors = Array.from({ length: 24 }, (_, i) => direction(i * 8))
-
 function escape(s: State, dx: number, dy: number) {
   let score = -Infinity, best = { x: dx, y: dy }
   for (const v of sectors) {
@@ -64,7 +35,7 @@ function escape(s: State, dx: number, dy: number) {
 
 // Look for passing space on the broad straights. Adjust the target to the
 // opposite side of the lane, taking a sharper angle if the gap is closing.
-function pass(s: State, trucks: readonly State[], aim: ReturnType<typeof ahead>, lane: number) {
+function pass(s: State, trucks: readonly State[], aim: ReturnType<typeof fandango.ahead>, lane: number) {
   if (aim.dy !== 0 || Math.abs(aim.y - s.y) > 10) return
   let near = 45
   for (const other of trucks) {
@@ -88,7 +59,9 @@ const drivers = [
   { look: 21, lane: 1, corner: .45, boost: 70 },
 ]
 
-export function cpuInput(i: number, trucks: readonly State[]): Input {
+export function cpuInput(i: number, race: Race): Input {
+  if (!race.circuit.classic) return pursue(i, race)
+  const { trucks } = race
   const s = trucks[i], driver = drivers[i - 1]
   const nose = sectors[s.facing >> 3], drift = sectors[s.travel >> 3]
   const blocked = !isDrivable(s.x + nose.x, s.y + nose.y) ||
@@ -98,7 +71,7 @@ export function cpuInput(i: number, trucks: readonly State[]): Input {
   // leaves time for the other pair to clear before pulling around them.
   const start = s.tick < 60 && s.y >= 217 && s.x > 60
   const queued = start && i === 1 && s.tick > 0 && trucks[0].speed === 0
-  const aim = ahead(s, blocked ? 7 : driver.look)
+  const aim = fandango.ahead(fandango.closest(s), blocked ? 7 : driver.look)
   if (!blocked) {
     if (start && !queued) aim.y = s.y
     else pass(s, trucks, aim, driver.lane)
@@ -122,12 +95,11 @@ export function adjustPace(race: Race) {
   if (race.ticks & 1) return
   const i = (race.ticks >> 1) & 3
   if (!i) return
-  const { trucks, laps, gates, catchUp, difficulty } = race
+  const { trucks, laps, gates, catchUp } = race
   const behind = laps[i] < laps[0] || (laps[i] === laps[0] && gates[i] < gates[0])
   const close = catchUp >= 60 && laps[i] === laps[0] && gates[i] <= gates[0] + 2
-  // $07E2 starts at 32, grows every other race then every race from 10.
-  const increases = Math.floor(Math.min(difficulty, 10) / 2) + Math.max(0, difficulty - 10)
-  const front = Math.min(68, 32 + 2 * increases)
+  // Level Select always starts at the NES opening race pace ($07E2).
+  const front = 32
   const target = trucks[0].speed + catchUp - (3 - i) * 28
   race.pace[i] = behind || close ? Math.max(48, Math.min(84, target)) : front
 }

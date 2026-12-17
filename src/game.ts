@@ -7,7 +7,7 @@ import { Opening } from './opening.ts'
 import { step } from './physics.ts'
 import { createRace, stepRace } from './race.ts'
 import { createRenderer } from './renderer.ts'
-import { nearestWall, world } from './track.ts'
+import type { Circuit } from './circuit.ts'
 import type { State } from './types.ts'
 
 function element(selector: string) {
@@ -23,7 +23,7 @@ const mute = element('#mute')
 const music = element('#music')
 const keycaps = new Map([...document.querySelectorAll('kbd[data-code]')].map(el => [el.getAttribute('data-code'), el]))
 
-function diagnostics(s: State, fps: number) {
+function diagnostics(s: State, fps: number, { world, nearestWall }: Circuit) {
   // Swap sides well away from the truck so the overlay never hides a turn.
   if (s.x < 78) panel.classList.add('right')
   if (s.x > 178) panel.classList.remove('right')
@@ -32,7 +32,7 @@ function diagnostics(s: State, fps: number) {
   stats.textContent = [
     `Tick ${s.tick}    ${Math.round(fps)} FPS`,
     `XY     ${s.x.toFixed(2)}  ${s.y.toFixed(2)}`,
-    `Z      ${s.z.toFixed(2)}  floor ${s.ground}`,
+    `Z      ${s.z.toFixed(2)}  floor ${Number(s.ground.toFixed(2))}`,
     `Speed  ${s.speed}   boost ${s.boost}`,
     `Nose   ${s.facing}   travel ${s.travel}`,
     `Slip   ${s.slip}   stun ${s.stun}`,
@@ -51,10 +51,7 @@ export function start(solo = false) {
   const jukebox = createJukebox(setMuted)
   const { dialog } = jukebox
   let frozen: Animation[] = []
-  const opening = new Opening(() => {
-    prewarm()
-    return view!.preview()
-  })
+  const opening = new Opening()
   const { setup } = opening
   const hud = new Hud(element('#hud'))
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
@@ -114,7 +111,9 @@ export function start(solo = false) {
     if (solo) race.grid = 0
     panel.classList.remove('right')
     prewarm()
-    canvas.ariaLabel = race.course.name + ' dirt stadium. Drive the pink truck, facing left on the starting grid.'
+    const facing = race.circuit.world.spawn.heading === 96 ? 'right' : 'left'
+    canvas.dataset.course = race.course.id
+    canvas.ariaLabel = `${race.course.name} dirt stadium. Drive the pink truck, facing ${facing} on the starting grid.`
     hud.update(race, setup.name, setup.country)
     scene(solo ? 'race' : 'grid')
     setPaused(false)
@@ -134,7 +133,7 @@ export function start(solo = false) {
       showGrid()
       element('#play').animate([{opacity: 0}, {opacity: 1}], 180)
     } else {
-      if (setup.scene === 'modes') setPaused(false)
+      if (setup.scene === 'levels') setPaused(false)
       scene(setup.scene)
     }
   }
@@ -190,7 +189,7 @@ export function start(solo = false) {
       keycaps.get(code)?.classList.remove('down')
       return
     }
-    if (event.target instanceof Element && event.target.matches('#mute, #music, [data-levels], [data-cycle]')
+    if (event.target instanceof Element && event.target.matches('#mute, #music, [data-levels], [data-back], [data-confirm]')
         && (key === 'Enter' || key === ' ')) return
     if ((code === 'KeyJ' && (dialog.open || setup.scene !== 'shop')) || (dialog.open && code === 'Escape')) {
       event.preventDefault()
@@ -261,7 +260,7 @@ export function start(solo = false) {
         if (elapsed > 0) fps += (1000 / elapsed - fps) * 0.08
         if (!paused) clock.advance(elapsed, tick)
         hud.update(race, setup.name, setup.country)
-        if (debug) diagnostics(race.trucks[0], fps)
+        if (debug) diagnostics(race.trucks[0], fps, race.circuit)
         view!.render(solo ? race.trucks[0] : race, paused ? 0 : Math.min(0.1, elapsed / 1000), debug)
         redraw = false
         if (race.order) {

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { nesCourses, originalCourses } from '../src/courses.ts'
 import { advanceLap } from '../src/laps.ts'
 import { createState, step } from '../src/physics.ts'
 import { createRace, stepRace } from '../src/race.ts'
-import { isDrivable, pickupSites, world } from '../src/track.ts'
+import { world } from '../src/track.ts'
 import { updatePickups } from '../src/pickups.ts'
 import { Session } from '../src/session.ts'
 import drive from './drive.json' with { type: 'json' }
@@ -78,40 +79,104 @@ test('parallel lanes and the other chute cannot advance a missing gate', () => {
   assert.equal(advanceLap(12, { x: 165.5, y: 112 }, { x: 164.5, y: 112 }), 12)
 })
 
-test('each projected pickup is reachable, survives a high jump and pays only once', () => {
-  assert.equal(pickupSites.length, 8)
-  for (const site of pickupSites) {
-    const { x, y } = site
-    assert.ok(isDrivable(x,y))
-    const race = createRace()
-    const { height } = world.sample(x,y)
-    race.pickups.active = { site, amount: 10000, kind: 'cash' }
-    for (const t of race.trucks) Object.assign(t, { x, y, ground: height, z: height + 8 })
-    updatePickups(race)
-    assert.ok(race.pickups.active)
-    for (const t of race.trucks) t.z = height
-    updatePickups(race)
-    assert.equal(race.pickups.active, null)
-    assert.deepEqual(race.cash, [10000,0,0,0])
-    for (race.ticks = 1; race.ticks < 100; race.ticks++) updatePickups(race)
-    assert.deepEqual(race.cash, [10000,0,0,0])
-    race.trucks[0].z += 10
-    race.trucks[1].nitros = 96
-    race.pickups.active = { site, kind: 'nitro', amount: 8 }
-    updatePickups(race)
-    assert.equal(race.trucks[1].nitros, 99)
-    assert.equal(race.pickups.collected?.driver, 1)
+test('every grid faces its finish stripe with all four trucks grounded', () => {
+  const session = new Session()
+  for (const course of originalCourses) {
+    session.selectCourse(course)
+    const { circuit, checkpoints, trucks } = createRace(session)
+    const { world, stripe } = circuit
+    assert.equal(trucks.length, 4)
+    for (const truck of trucks) {
+      assert.equal(truck.z, world.sample(truck.x, truck.y).height, course.id)
+      const y = truck.y, direction = truck.facing === 96 ? 1 : -1
+      const x = stripe.x + stripe.rake * (y - stripe.y) + direction
+      assert.ok((x - truck.x) * direction > 0, course.id)
+      assert.equal(advanceLap(checkpoints.length - 1, truck, { x, y }, checkpoints), 0, course.id)
+      assert.equal(advanceLap(0, truck, { x, y }, checkpoints), 0, course.id)
+    }
   }
 })
 
-test('spawn cadence, increasing prizes, later frequency and persistent unclaimed items', () => {
-  function spawns(number: number, free = false) {
+test('every driving line and both shortcuts score one ordered lap in the forward direction', () => {
+  const session = new Session()
+  for (const course of originalCourses) {
+    session.selectCourse(course)
+    const { circuit, checkpoints } = createRace(session)
+    assert.ok(circuit.line.length && checkpoints.length >= 4, course.id)
+    for (const line of [circuit.line, circuit.alternate]) {
+      if (!line.length) continue
+      let gate = 0, crossings = 0
+      for (const [i, from] of line.entries()) {
+        const to = line[(i + 1) % line.length]
+        const next = advanceLap(gate, from, to, checkpoints)
+        if (next === gate) continue
+        crossings++
+        assert.equal(advanceLap(gate, to, from, checkpoints), gate, course.id)
+        assert.equal(next, i === line.length - 1 ? 0 : gate + 1, course.id)
+        gate = next
+      }
+      assert.equal(crossings, checkpoints.length, course.id)
+      assert.equal(gate, 0, course.id)
+    }
+  }
+})
+
+test('NES gates cannot be reached on another leg of a crossover or hairpin', () => {
+  const session = new Session()
+  for (const course of nesCourses) {
+    session.selectCourse(course)
+    const { circuit: { line }, checkpoints } = createRace(session)
+    for (const gate of checkpoints.keys()) {
+      let hits = 0
+      for (const [i, from] of line.entries()) {
+        const to = line[(i + 1) % line.length]
+        if (advanceLap(gate, from, to, checkpoints) !== gate) hits++
+        if (advanceLap(gate, to, from, checkpoints) !== gate) hits++
+      }
+      assert.equal(hits, 1, `${course.id} gate ${gate}`)
+    }
+  }
+})
+
+test('each projected pickup is reachable, survives a high jump and pays only once', () => {
+  const session = new Session()
+  for (const course of originalCourses) {
+    session.selectCourse(course)
+    const { pickupSites, isDrivable, world } = createRace(session).circuit
+    assert.equal(pickupSites.length, course.platform === 'nes' ? 8 : 4)
+    for (const site of pickupSites) {
+      // Some pickups touch the rail. Put the truck at the nearest legal point.
+      const { x, y } = world.collide(site.x, site.y, site.x, site.y) ?? site
+      assert.ok(isDrivable(x, y), course.id)
+      const race = createRace(session)
+      const { height } = world.sample(x, y)
+      race.pickups.active = { site, amount: 10000, kind: 'cash' }
+      for (const t of race.trucks) Object.assign(t, { x, y, ground: height, z: height + 8 })
+      updatePickups(race)
+      assert.ok(race.pickups.active, course.id)
+      for (const t of race.trucks) t.z = height
+      updatePickups(race)
+      assert.equal(race.pickups.active, null, course.id)
+      assert.deepEqual(race.cash, [10000,0,0,0])
+      for (race.ticks = 1; race.ticks < 100; race.ticks++) updatePickups(race)
+      assert.deepEqual(race.cash, [10000,0,0,0])
+      race.trucks[0].z += 10
+      race.trucks[1].nitros = 96
+      race.pickups.active = { site, kind: 'nitro', amount: 8 }
+      updatePickups(race)
+      assert.equal(race.trucks[1].nitros, 99)
+      assert.equal(race.pickups.collected?.driver, 1)
+    }
+  }
+})
+
+test('pickup cadence, prize increases and unclaimed items stay consistent on later races', () => {
+  function spawns(number: number) {
     const session = new Session()
     session.number = number
-    if (free) session.selectCourse(session.course)
     const race = createRace(session)
     const found: Record<string, number[]> = { cash: [], nitro: [] }
-    for (race.ticks = 1; race.ticks < 6000; race.ticks++) {
+    for (race.ticks = 1; race.ticks < 12000; race.ticks++) {
       updatePickups(race)
       const p = race.pickups.active
       if (!p) continue
@@ -122,8 +187,7 @@ test('spawn cadence, increasing prizes, later frequency and persistent unclaimed
     return found
   }
   const early = spawns(1), late = spawns(10)
-  assert.deepEqual(spawns(10, true), early)
-  assert.ok(early.cash.length < late.cash.length && early.nitro.length < late.nitro.length)
+  assert.deepEqual(late, early)
   assert.deepEqual(late.cash.slice(0,6), [10000,20000,30000,40000,50000,50000])
   assert.deepEqual(late.nitro.slice(0,10), [1,2,3,4,5,6,7,8,9,9])
   const race = createRace(undefined, 158)
@@ -179,7 +243,8 @@ test('fourth stripe freezes the field and resolves a tie by slot, then gate prog
   stepRace(r, idle)
   assert.deepEqual(r.order, [0,2,3,1])
   assert.equal(Math.max(...r.laps),4)
-  const copy = structuredClone(r)
+  const { circuit, ...state } = r
+  const copy = { ...structuredClone(state), circuit }
   stepRace(r, idle)
   assert.deepEqual(r, copy)
 })

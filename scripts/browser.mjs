@@ -5,12 +5,19 @@ import { resolve } from 'node:path'
 import drive from '../tests/drive.json' with {type:'json'}
 import effects from '../src/generated/effects.json' with {type:'json'}
 import { createState, step } from '../src/physics.ts'
+import { getCircuit } from '../src/circuit.ts'
+import { nesCourses, snesCourses } from '../src/courses.ts'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:5173/'
 const base = new URL(url)
 if (!['localhost', '127.0.0.1'].includes(base.hostname)) throw Error('Use a loopback URL')
 
-for (const name of ["Ivan 'Ironman' Stewart's Super Off Road (USA).nes", 'gameplay.mov']) {
+for (const name of [
+  "Ivan 'Ironman' Stewart's Super Off Road (USA).nes",
+  "roms/Ivan 'Ironman' Stewart's Super Off Road (USA).nes",
+  'roms/Super Off Road (USA).sfc', 'roms/test.SFC', 'roms/test.smc', 'roms/test.SMC',
+  'reference-assets/nes-gameplay.mov', 'reference-assets/snes-gameplay.mov', 'gameplay.mov',
+]) {
   const paths = new Set([resolve(name), await realpath(name).catch(() => resolve(name))])
   const routes = [name, ...Array.from(paths, path => '@fs/' + path)]
   for (const route of routes) {
@@ -20,7 +27,7 @@ for (const name of ["Ivan 'Ironman' Stewart's Super Off Road (USA).nes", 'gamepl
     }
   }
 }
-console.log('ROM and source video blocked at direct and Vite filesystem URLs.')
+console.log('NES, SNES and source videos blocked at direct and Vite filesystem URLs.')
 
 const browser = await chromium.launch({channel:'chrome'})
 const page = await browser.newPage({viewport: {width:1600, height:900}})
@@ -30,7 +37,7 @@ page.on('console', msg => {
 })
 page.on('request', req => assert.equal(new URL(req.url()).origin, base.origin))
 page.on('pageerror', e => errors.push(e.message))
-await mkdir('artifacts', {recursive:true})
+await mkdir('artifacts/courses', {recursive:true})
 const shot = name => page.screenshot({path: 'artifacts/' + name + '.png'})
 const press = key => page.keyboard.press(key)
 const down = key => page.keyboard.down(key)
@@ -41,7 +48,9 @@ const timer = () => page.locator('#timer').textContent()
 const scene = async expected => assert.equal(await page.getAttribute('body', 'data-scene'), expected)
 const nameIs = async name => assert.equal(await page.textContent('#driver-name'), '“' + name + '”')
 const jukebox = page.locator('#jukebox[open]')
-const option = index => page.locator(`[data-option="${index}"]`)
+const platform = id => page.locator(`[data-platform="${id}"]`)
+const choices = page.locator('#scene [data-course]')
+const card = course => page.locator(`#scene [data-course="${course.id}"]`)
 
 async function through(...scenes) {
   for (const next of scenes) {
@@ -116,9 +125,7 @@ async function alternate() {
   assert.equal(await page.getAttribute('[data-country="1"]', 'aria-pressed'), 'true')
   await page.locator('[data-country="3"]').click()
   await scene('flag')
-  await through('modes', 'qualifying')
-  await press('Escape')
-  await scene('modes')
+  await through('levels')
   await press('Escape')
   await scene('country')
   assert.equal(await page.getAttribute('[data-country="3"]', 'aria-pressed'), 'true')
@@ -128,7 +135,7 @@ async function alternate() {
   await press('Backspace')
   await nameIs('R')
   await key('FINISH').click()
-  await through('country', 'flag', 'modes', 'qualifying', 'race1')
+  await through('country', 'flag', 'levels')
   await down('Space')
   await scene('grid')
   await page.waitForFunction(() => document.querySelector('#driver')?.textContent === 'R')
@@ -250,52 +257,79 @@ async function previewMusic() {
 }
 
 async function checkMenu() {
-  const visible = await page.locator('#scene button, #course-preview canvas').evaluateAll(items =>
+  const visible = await page.locator('#scene button, #course-preview img').evaluateAll(items =>
     items.every(item => {
       const box = item.getBoundingClientRect()
       return item.checkVisibility() && box.width > 0 && box.height > 0 &&
         box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
     }))
   assert.ok(visible, 'Menu or course preview is clipped')
-  assert.equal(await page.locator('[data-option][aria-current="true"]').count(), 1)
+  assert.equal(await page.locator('[data-platform][aria-selected="true"]').count(), 1)
+}
+
+async function checkCatalog(courses, selected) {
+  const system = courses[0].platform
+  assert.equal(await platform(system).getAttribute('aria-selected'), 'true')
+  assert.deepEqual(await choices.evaluateAll(items => items.map(item => item.dataset.course)),
+    courses.map(course => course.id))
+  assert.equal(await page.locator('[data-course][aria-current="true"]').count(), 1)
+  assert.equal(await card(selected).getAttribute('aria-current'), 'true')
+  assert.equal(await card(selected).getAttribute('aria-label'), selected.name)
+  const preview = page.locator('#course-preview img')
+  await preview.evaluate(img => img.decode())
+  assert.ok(await preview.isVisible())
+  const src = await preview.getAttribute('src')
+  assert.ok(src.includes(`/${system}-${selected.index}.png`), 'Wrong preview for ' + selected.id)
+  assert.equal(await card(selected).locator('img').getAttribute('src'), src)
 }
 
 async function menus() {
-  await scene('modes')
-  assert.equal(await option(0).getAttribute('aria-current'), 'true')
+  await scene('levels')
+  assert.equal(nesCourses.length, 8)
+  assert.equal(snesCourses.length, 16)
+  assert.doesNotMatch(await page.textContent('#scene'), /Original Game|Game Mode/i)
+  for (const [id, label] of [['nes', 'NES Tracks'], ['snes', 'SNES Tracks'], ['custom', 'Custom']]) {
+    assert.ok((await platform(id).textContent()).toLowerCase().includes(label.toLowerCase()))
+  }
   await page.mouse.click(2, 2)
   await advance(600)
-  await scene('modes')
-  await capture('modes', checkMenu)
-  await press('ArrowDown')
-  assert.equal(await option(1).getAttribute('aria-current'), 'true')
-  await capture('modes-level-select', checkMenu)
-  await press('Space')
   await scene('levels')
-  await advance(600)
-  assert.equal(await page.locator('[data-option]').count(), 1)
-  assert.match(await option(0).textContent(), /Fandango/i)
-  const preview = page.locator('#course-preview canvas')
-  assert.ok(await preview.isVisible())
-  assert.ok(await preview.evaluate(canvas => {
-    const {width, height} = canvas
-    const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
-    return pixels.some((value, i) => i % 4 === 0 && value > 128)
-  }), 'Missing course image')
+  await checkCatalog(nesCourses, nesCourses[0])
   await capture('levels', checkMenu)
-  await page.locator('[data-back]').click()
-  await scene('modes')
-  await option(2).click()
-  await scene('custom')
+  await press('ArrowUp')
+  await press('ArrowRight')
+  await press('ArrowDown')
+  await press('ArrowRight')
+  await checkCatalog(snesCourses, snesCourses[1])
+  await capture('levels-snes', checkMenu)
+  const blaster = snesCourses.find(course => course.id === 'snes-blaster')
+  await card(blaster).hover()
   await page.mouse.move(0, 0)
+  await checkCatalog(snesCourses, blaster)
+  assert.equal(await choices.locator('.blaster-map').count(), 1)
+  await capture('levels-blaster', async () => {
+    await checkMenu()
+    for (const view of [card(blaster), page.locator('#course-preview')]) {
+      const flags = view.locator('.blaster-map svg')
+      assert.equal(await flags.locator('polygon').count(), 4 * 6)
+      assert.deepEqual(await flags.boundingBox(), await view.locator('img').boundingBox())
+    }
+  })
+  await card(snesCourses.at(-1)).hover()
+  await checkCatalog(snesCourses, snesCourses.at(-1))
+  assert.equal(await page.locator('#course-preview .blaster-map').count(), 0)
+  await platform('custom').click()
+  await page.mouse.move(0, 0)
+  await press('Enter')
   await advance(600)
+  await scene('levels')
+  assert.equal(await platform('custom').getAttribute('aria-selected'), 'true')
+  assert.equal(await choices.count(), 0)
   assert.match(await page.textContent('#scene'), /No custom tracks yet/i)
   await capture('custom', checkMenu)
-  await press('Escape')
-  await scene('modes')
-  await option(0).click()
+  await platform('nes').click()
+  await checkCatalog(nesCourses, nesCourses[0])
   await page.mouse.move(0, 0)
-  await scene('qualifying')
 }
 
 async function opening() {
@@ -353,10 +387,6 @@ async function opening() {
   await capture('flag')
   await advance(60)
   await menus()
-  await capture('qualifying')
-  await advance(264)
-  await scene('race1')
-  await capture('race1')
   await press('Space')
   await scene('grid')
   await advance(0)
@@ -451,12 +481,8 @@ async function race() {
   assert.ok(parked.equals(await page.screenshot()), 'field moved while paused')
   await page.locator('#pause [data-levels]').click()
   await scene('levels')
-  await option(1).click()
-  await scene('exitRun')
-  await page.mouse.move(0, 0)
-  await capture('exit-run', checkMenu)
-  await press('Escape')
-  await scene('levels')
+  await press('d')
+  assert.equal(await platform('snes').getAttribute('aria-selected'), 'true')
   await page.locator('[data-back]').click()
   await scene('race')
   await advance(0)
@@ -580,6 +606,87 @@ async function checkPodium() {
   }
 }
 
+// Sample the track area independently of the DOM HUD. A new name on the same
+// scene (or a blank WebGL drawing buffer) must not pass the course sweep.
+async function fieldSample() {
+  return page.evaluate(() => {
+    const field = document.querySelector('#play canvas')
+    const sample = document.createElement('canvas')
+    sample.width = 40
+    sample.height = 30
+    const context = sample.getContext('2d')
+    window.paint(0)
+    context.drawImage(field, field.width * .22, field.height * .2,
+      field.width * .56, field.height * .56, 0, 0, sample.width, sample.height)
+    return Array.from(context.getImageData(0, 0, sample.width, sample.height).data)
+  })
+}
+
+async function checkHeading() {
+  const label = page.locator('.hud-course h1')
+  const fits = await label.evaluate(title => {
+    const range = document.createRange()
+    range.selectNodeContents(title)
+    const box = range.getBoundingClientRect(), parent = title.parentElement.getBoundingClientRect()
+    return box.width > 0 && box.left >= parent.left && box.right <= parent.right &&
+      box.top >= parent.top && box.bottom <= parent.bottom
+  })
+  assert.ok(fits, 'Clipped HUD label: ' + await label.textContent())
+}
+
+async function courses() {
+  const samples = new Set()
+  await press('l')
+  await scene('levels')
+  for (const list of [nesCourses, snesCourses]) {
+    await platform(list[0].platform).click()
+    for (const course of list) {
+      await card(course).click()
+      await scene('grid')
+      await advance(0)
+      await page.evaluate(() => Promise.all(document.querySelector('#play').getAnimations().map(a => a.finished)))
+      assert.equal(await page.textContent('.hud-course h1'), course.name)
+      assert.equal(await page.getAttribute('#play canvas', 'data-course'), course.id)
+      assert.equal(await timer(), '0:00.00')
+      assert.deepEqual(await page.locator('[data-lap]').allTextContents(), ['1','1','1','1'])
+      await shot('courses/' + course.id)
+      await checkHeading()
+      const pixels = await fieldSample()
+      assert.ok(new Set(pixels).size > 32, 'Missing track surface: ' + course.id)
+      const sample = Buffer.from(pixels).toString('base64')
+      assert.ok(!samples.has(sample), 'Repeated track surface: ' + course.id)
+      samples.add(sample)
+      if (['blaster', 'snes-fandango', 'snes-hurricane-gulch', 'snes-volcano-valley'].includes(course.id)) {
+        await capture(course.id, checkHeading)
+      }
+      await press('f')
+      await advance(0)
+      const { x, y, heading } = getCircuit(course).world.spawn
+      const facing = heading === 96 ? 'right' : 'left'
+      assert.ok((await page.getAttribute('#play canvas', 'aria-label')).includes('facing ' + facing))
+      const spawn = 'XY     ' + x.toFixed(2) + '  ' + y.toFixed(2)
+      const grid = await stats()
+      assert.ok(grid.includes(spawn), 'Wrong grid coordinates: ' + course.id)
+      assert.ok(grid.includes('Nose   ' + heading + ' '), 'Wrong grid direction: ' + course.id)
+      if (course.id === 'snes-blaster') await capture('snes-diagnostics')
+      await down('w')
+      await advance(120)
+      await up('w')
+      await scene('race')
+      assert.equal(await timer(), '0:00.50')
+      const driving = await stats()
+      assert.doesNotMatch(driving, /NaN|Infinity/)
+      assert.match(driving, /^XY +[\d.-]+ +[\d.-]+$/m)
+      assert.ok(!driving.includes(spawn), 'Truck did not leave grid: ' + course.id)
+      await press('f')
+      await press('l')
+      await scene('levels')
+      await checkCatalog(list, course)
+    }
+  }
+  console.log('All 24 course grids, layouts, HUD names, launches and active course previews passed.')
+}
+
 async function progression() {
   // Stop driving and let a real rival take the flag.
   for (let i = 0; i < 101 && await page.getAttribute('body','data-scene') === 'race'; i++) await advance(60,15)
@@ -588,12 +695,10 @@ async function progression() {
   await scene('podium')
   assert.match(await page.locator('.ceremony strong').first().textContent(), /IVAN/)
   await capture('rival-podium', checkPodium)
-  await through('points', 'total')
-  await capture('total')
-  await advance(181)
-  await scene('modes')
+  await through('points', 'upgrades')
+  await courses()
 
-  // Playwright-only fixture. Stage the last crossing and both modes' timeouts
+  // Playwright-only fixture. Stage the last crossing and a later timeout
   // without exposing cheats or alternate inputs in the production game.
   const match = u => u.pathname === '/race.ts'
   await page.route(match, async route => {
@@ -603,7 +708,7 @@ async function progression() {
     await route.fulfill({response, body:body + `
       export function createRace(...args) {
         const r = makeRace(...args)
-        if (r.mode === 'free' && r.number === 1) {
+        if (r.number === 1) {
           r.laps[0] = 4
           r.gates[0] = 12
           r.trucks[0].x = 122
@@ -612,7 +717,7 @@ async function progression() {
           r.ticks = 4589
           r.cash[0] = 50000
         }
-        if (r.mode === 'original' || r.number === 3) r.ticks = 5999
+        if (r.number === 3) r.ticks = 5999
         return r
       }`})
   })
@@ -620,10 +725,8 @@ async function progression() {
   await advance(0)
   await through('title', 'players', 'shop')
   await page.keyboard.type('josh')
-  await through('trophies', 'country', 'flag', 'modes')
-  await option(1).click()
-  await scene('levels')
-  await option(0).click()
+  await through('trophies', 'country', 'flag', 'levels')
+  await card(nesCourses[0]).click()
   await scene('grid')
   await identity('JOSH', 'Italy')
   await advance(0)
@@ -690,11 +793,22 @@ async function progression() {
   await press('Space')
   await advance(1)
   assert.equal(await count(),21)
-  // Confirming the same track must create a fresh grid from the settled
-  // inventory. Advancing to race 3 prematurely would trigger the timeout.
+  // Cross the platform boundary and come back without settling either race.
+  // Advancing to race 3 prematurely would trigger the staged timeout.
   await press('l')
   await scene('levels')
-  await through('grid')
+  await platform('snes').click()
+  await card(snesCourses[1]).click()
+  await scene('grid')
+  await advance(0)
+  assert.equal(await count(),22)
+  await advance(91)
+  await scene('race')
+  await press('l')
+  await scene('levels')
+  await platform('nes').click()
+  await card(nesCourses[0]).click()
+  await scene('grid')
   await advance(0)
   assert.equal(await count(),22)
   assert.equal(await timer(), '0:00.00')
@@ -712,42 +826,22 @@ async function progression() {
   await advance(181)
   await scene('upgrades')
   assert.equal(await page.locator('.parts').count(),1)
-  await press('l')
-  await scene('levels')
-  await press('ArrowDown')
-  await through('exitRun')
-  await option(1).click()
-  await scene('modes')
-  await option(0).click()
-  await scene('qualifying')
-  await through('race1','grid')
-  await advance(0)
-  await identity('JOSH', 'Italy')
-  assert.equal(await count(),25)
-  await advance(91)
-  await scene('timeout')
-  await through('upgrades')
-  assert.equal(await balance(), '0')
-  assert.equal(await page.getAttribute('[data-part="5"]', 'aria-label'), 'Retry')
-  await capture('retry')
-  await page.locator('.speed-shop [data-levels]').click()
+  assert.equal(await page.getAttribute('[data-part="5"]', 'aria-label'), 'Level Select')
+  const cash = await balance()
+  await page.locator('[data-part="5"]').click()
   await scene('levels')
   await press('Escape')
   await scene('upgrades')
-  await page.locator('[data-part="5"]').click()
-  await scene('ready')
-  await advance(61)
-  await scene('nextRace')
-  assert.ok(await page.getByRole('img', {name:'Race 1', exact:true}).isVisible())
-  await through('grid')
+  assert.equal(await balance(), cash)
   await press('l')
   await scene('levels')
   await through('grid')
   await advance(0)
+  await identity('JOSH', 'Italy')
   await advance(91)
-  await scene('finish') // Free play wins the staged race. Original would time out.
+  await scene('race')
   await page.unroute(match)
-  console.log('Original completion, free play, upgrades, inventory reset, timeout, retry and mode switching passed.')
+  console.log('Rival and player results, upgrades, inventory carryover, timeout and track switching passed.')
 }
 
 // Substitute only the entry point for solo regression. No public query flag

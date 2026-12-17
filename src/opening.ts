@@ -1,46 +1,51 @@
 import { finishArt, podiumArt, pointsArt } from './results.ts'
-import { playersArt, raceArt } from './cards.ts'
+import { playersArt } from './cards.ts'
 import { countryArt } from './country.ts'
 import { creditsArt } from './credits.ts'
-import { menuArt } from './menus.ts'
-import { qualifyArt } from './qualify.ts'
+import { menuArt, updateMenu } from './menus.ts'
 import { finishShop, shopArt, updateShop, updateParts, rejectPart } from './shop.ts'
 import { titleArt } from './title.ts'
-import { Setup, type Card } from './setup.ts'
+import { collections, Setup, type Card } from './setup.ts'
 
 function draw(scene: Exclude<Card, 'trophies'>, s: Setup) {
   switch (scene) {
     case 'credits': return creditsArt()
     case 'title': return titleArt()
     case 'players': return playersArt()
-    case 'modes':
-    case 'levels':
-    case 'custom':
-    case 'exitRun': return menuArt(s)
+    case 'levels': return menuArt(s)
     case 'finish':
     case 'timeout': return finishArt(s)
     case 'podium': return podiumArt(s)
-    case 'points':
-    case 'total': return pointsArt(s)
+    case 'points': return pointsArt(s)
     case 'upgrades':
-    case 'ready':
     case 'shop': return shopArt(s)
     case 'country':
     case 'flag': return countryArt(s.country, scene === 'flag')
-    case 'qualifying': return qualifyArt()
-    case 'nextRace':
-    case 'race1': return raceArt(s.session.number)
   }
 }
 
 export class Opening {
   readonly setup = new Setup()
   private root = document.querySelector<HTMLElement>('#scene')!
-  private preview: () => HTMLCanvasElement
-  private shownCourse = -1
 
-  constructor(preview: () => HTMLCanvasElement) {
-    this.preview = preview
+  constructor() {
+    // Keep native Tab and Shift+Tab in sync with arrow-key navigation.
+    this.root.addEventListener('focusin', event => {
+      const target = event.target
+      if (this.setup.scene !== 'levels' || !(target instanceof Element)) return
+      if (target.matches('[data-platform], [data-course]')) this.setup.onTabs = target.matches('[data-platform]')
+    })
+    // A stationary pointer over a newly opened menu should never change
+    // the selected track. Mouse movement previews, a click starts the race.
+    this.root.addEventListener('pointermove', event => {
+      const s = this.setup
+      if (s.scene !== 'levels' || event.pointerType !== 'mouse' || !(event.target instanceof Element)) return
+      const track = event.target.closest<HTMLButtonElement>('[data-index]')
+      if (!track || (track.ariaCurrent === 'true' && !s.onTabs)) return
+      s.courseIndex = Number(track.dataset.index)
+      s.onTabs = false
+      updateMenu(this.root, s, false)
+    })
   }
 
   render(changed: boolean) {
@@ -59,22 +64,9 @@ export class Opening {
       updateShop(s.name, s.cursor)
       return
     }
-    // Keep the garage animation and the cached miniature in place while
-    // moving the glove between signs.
-    if (!changed && this.shownCourse === s.courseIndex && this.root.querySelector('[data-option]')) {
-      for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-option]')) {
-        const selected = Number(button.dataset.option) === s.menuIndex
-        button.ariaCurrent = String(selected)
-        button.tabIndex = selected ? 0 : -1
-        if (selected) button.focus({preventScroll: true})
-      }
-      return
-    }
     if (s.scene === 'trophies') finishShop()
-    else this.root.innerHTML = draw(s.scene, s)
-    this.shownCourse = s.courseIndex
-    if (s.scene === 'levels') this.root.querySelector('#course-preview')!.append(this.preview())
-    this.root.querySelector<HTMLButtonElement>('[data-option][aria-current="true"]')?.focus({preventScroll: true})
+    else if (changed || s.scene !== 'levels') this.root.innerHTML = draw(s.scene, s)
+    if (s.scene === 'levels') updateMenu(this.root, s, true)
     if (changed) {
       this.root.classList.toggle('timed', Number.isFinite(s.remaining))
       this.root.style.opacity = '1'
@@ -96,14 +88,11 @@ export class Opening {
     const item = target.closest<HTMLElement>('button')?.dataset
     if (item?.levels !== undefined) return this.setup.press('l')
     switch (this.setup.scene) {
-      case 'modes':
       case 'levels':
-      case 'custom':
-      case 'exitRun':
         if (item?.back !== undefined) return this.setup.press('Escape')
-        if (item?.confirm !== undefined) return this.setup.press('Enter')
-        if (item?.cycle !== undefined) return this.setup.cycleCourse(Number(item.cycle))
-        if (item?.option !== undefined) return this.setup.selectOption(Number(item.option))
+        if (item?.platform !== undefined) return this.setup.selectCollection(collections.findIndex(c => c.id === item.platform))
+        if (item?.confirm !== undefined || item?.preview !== undefined) return this.setup.selectCourse(this.setup.courseIndex)
+        if (item?.index !== undefined) return this.setup.selectCourse(Number(item.index))
         return
       case 'upgrades': return item?.part !== undefined ? this.setup.selectUpgrade(Number(item.part)) : undefined
       case 'shop': return item?.key !== undefined ? this.setup.selectKey(Number(item.key)) : undefined

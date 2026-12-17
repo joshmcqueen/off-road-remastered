@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { originalCourses } from '../src/courses.ts'
+import { nesCourses, snesCourses } from '../src/courses.ts'
 import { Score, tracks } from '../src/music.ts'
 
 // The fake decoder returns the cue ID so the tests observe which buffer starts.
@@ -26,36 +26,40 @@ function player(t: TestContext, titleReady?: Promise<void>) {
   return { score: new Score(context as unknown as AudioContext, {} as AudioNode), starts }
 }
 
-test('title continues through setup and qualifying plays once across the Race 1 card', async t => {
+test('title music continues through setup, Level Select and the shop', async t => {
   const { score, starts } = player(t)
   score.scene('title')
   await flush()
-  const setup = ['players', 'shop', 'trophies', 'country', 'flag', 'modes', 'custom', 'levels', 'exitRun'] as const
+  const setup = ['players', 'shop', 'trophies', 'country', 'flag', 'levels', 'upgrades'] as const
   for (const scene of setup) score.scene(scene)
   await flush()
   assert.deepEqual(starts.map(s => s.buffer), [0x11])
   assert.ok(starts[0].loop && !starts[0].stopped)
 
-  score.scene('qualifying')
+  score.scene('grid')
   await flush()
-  score.scene('race1')
-  await flush()
-  assert.deepEqual(starts.map(s => s.buffer), [0x11, 0x10])
+  assert.deepEqual(starts.map(s => s.buffer), [0x11, 0x05])
   assert.ok(starts[0].stopped)
-  assert.ok(!starts[1].loop && !starts[1].stopped)
+  assert.ok(starts[1].loop && !starts[1].stopped)
 })
 
-test('the selected course controls race music even when its cue ID is zero', async t => {
+test('every NES and SNES grid starts its selected looping theme, including cue zero', async t => {
   const { score, starts } = player(t)
-  const course = { ...originalCourses[0], cue: 0 }
+  const courses = [...nesCourses, ...snesCourses]
+  assert.ok(courses.some(c => c.cue === 0))
   score.scene('levels')
   await flush()
-  score.scene('grid', undefined, course)
-  await flush()
-  score.scene('race', undefined, course)
-  await flush()
-  assert.deepEqual(starts.map(s => s.buffer), [0x11, 0])
-  assert.ok(starts[0].stopped && !starts[1].stopped)
+  for (const course of courses) {
+    score.scene('grid', undefined, course)
+    await flush()
+    score.scene('race', undefined, course)
+    await flush()
+    assert.equal(starts.at(-1)?.buffer, course.cue, course.name)
+    assert.ok(starts.at(-1)?.loop, course.name)
+  }
+  assert.equal(starts.length, 1 + courses.length)
+  assert.ok(starts.slice(0, -1).every(s => s.stopped))
+  assert.equal(starts.at(-1)?.stopped, false)
 })
 
 test('Fandango starts on the grid, continues at release and restarts on reset', async t => {
@@ -102,7 +106,6 @@ test('finish, every national anthem, IVAN, silent points and the shop use the NE
     assert.equal(starts.at(-1)?.loop, false)
     const length = starts.length
     score.scene('points')
-    score.scene('total')
     await flush()
     assert.equal(starts.length, length)
     assert.ok(starts.at(-1)?.stopped)

@@ -1,43 +1,13 @@
 import { track } from './data.ts'
+import { nesSurface } from './nesGround.ts'
 import type { World, Wall } from './types.ts'
 
-const { heights, terrain, interpolation, horizontal, oblique, falling, rising, vertical } = track
+const { horizontal, oblique, falling, rising, vertical } = track
 const origin = track.origin[0]
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v))
 
-function delta(a: number, b: number, phase: number) {
-  const offset = ((Math.abs(b - a) << 3) | (phase & 7)) & 255
-  return b < a ? -interpolation[offset] : interpolation[offset]
-}
-
-// Bank 2 $8A40. Row addressing subtracts the course origin, but the interpolation
-// phase still uses the low bits of *absolute* y. Preserve both ADC carry bits.
-function sample(x: number, y: number) {
-  x = Math.floor(clamp(x, 255))
-  y = Math.floor(clamp(y - origin, 143)) + origin
-  const i = ((y - origin) >> 3) * 32 + (x >> 3)
-  const a = heights[i]
-  const dx = delta(a, heights[i + ((i & 31) === 31 ? 0 : 1)], x)
-  const dy = delta(a, heights[i + 32], y)
-  const sum = (dx & 255) + (dy & 255)
-  const z = (((sum + (sum >> 8) + 64) & 255) >> 1) - 32
-  return {
-    height: a + z + Number(z >= 0),
-    terrain: (terrain[i >> 1] >> (i & 1 ? 0 : 4)) & 15
-  }
-}
-
-// Interpolate the same grid continuously for the ground mesh.
-export function sampleHeight(x: number, y: number) {
-  const u = clamp(x / 8, 31)
-  const v = clamp((y - origin) / 8, 18)
-  const col = Math.min(30, Math.floor(u))
-  const row = Math.min(17, Math.floor(v))
-  const i = row * 32 + col
-  const a = heights[i] + (heights[i + 1] - heights[i]) * (u - col)
-  const b = heights[i + 32] + (heights[i + 33] - heights[i + 32]) * (u - col)
-  return 1 + a + (b - a) * (v - row)
-}
+const { sample, elevation: sampleHeight } = nesSurface(track)
+export { sampleHeight }
 
 // A band tests c <= ax+by < c+width (mod 256) inside its finite range.
 // Each line below selects the exposed side of that band. Multiples of 256
@@ -291,3 +261,12 @@ export const pickupSites = Array.from({ length: 8 }, (_, i) => {
   }
   return { x, y, left, top }
 })
+
+// The NES stores three plateaus in one height table. At the very edge of
+// each deck the adjacent cell is the *other* side of a retaining wall.
+export function elevation(x: number, y: number) {
+  let v = y
+  if (x > 70 && x < 220 && v > 122 && v <= 131) v = 122
+  if (v > 154 && v < 162 && (x < 97 || x > 174)) v = v < 160 ? 154 : 162
+  return sampleHeight(x, v)
+}

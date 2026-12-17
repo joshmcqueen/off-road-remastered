@@ -12,7 +12,7 @@ export default defineConfig({
     fs: {
       strict: true,
       allow: [localPath('./src'), localPath('./node_modules')],
-      deny: ['**/*.nes', '**/*.NES', '**/*.mov', '**/*.MOV', '**/.env*', '**/.git/**', '**/*.{crt,pem}'],
+      deny: ['**/*.{nes,NES,sfc,SFC,smc,SMC,mov,MOV}', '**/.env*', '**/.git/**', '**/*.{crt,pem}'],
     },
   },
   plugins: [{
@@ -27,7 +27,7 @@ export default defineConfig({
           res.writeHead(400).end()
           return
         }
-        if (/\.(?:nes|mov)\b/i.test(path)) {
+        if (/\.(?:nes|sfc|smc|mov)\b/i.test(path)) {
           res.writeHead(404).end()
           return
         }

@@ -1,8 +1,8 @@
-import { pickupSites } from './track.ts'
+import type { Circuit } from './circuit.ts'
 import type { Race } from './race.ts'
 
 export interface Pickup {
-  site: typeof pickupSites[number]
+  site: Circuit['pickupSites'][number]
   kind: 'cash' | 'nitro'
   amount: number
 }
@@ -29,11 +29,13 @@ export function updatePickups(race: Race) {
     p.collected = null
   }
   if (!p.active) {
-    if (race.ticks % 8) return
+    const { pickupSites } = race.circuit
+    if (race.ticks % 8 || !pickupSites.length) return
     const b = random(p)
-    if (b < (race.difficulty < 10 ? 250 : 230)) return
+    if (b < 250) return
     const a = random(p)
-    const site = pickupSites[((a + b + 1) & 14) >> 1]
+    // The NES has eight sites, the SNES has four. Keep Fandango's seed stream.
+    const site = pickupSites[((a + b + 1) >> 1) % pickupSites.length]
     const roll = ((a - b - 1) ^ Math.floor(race.ticks / 8)) & 15
     if (!roll) return
     const kind = roll < 8 ? 'cash' : 'nitro'
@@ -46,10 +48,12 @@ export function updatePickups(race: Race) {
   // Bank 2 $8308 compares integer sprite coordinates and vertical clearance.
   const { site, kind, amount } = p.active
   for (const [driver, truck] of race.trucks.entries()) {
+    // SNES banks can have fractional elevations even with both wheels down.
+    if (truck.z < truck.ground || truck.z >= truck.ground + 8) continue
     const z = Math.floor(truck.z)
     const dx = Math.floor(truck.x) - site.left
     const dy = Math.floor(truck.y) - z - site.top
-    if (z < truck.ground || z - truck.ground >= 8 || dx < -6 || dx >= 14 || dy < -6 || dy >= 14) continue
+    if (dx < -6 || dx >= 14 || dy < -6 || dy >= 14) continue
     if (kind === 'cash') race.cash[driver] += amount
     else truck.nitros = Math.min(99, truck.nitros + amount)
     p.collected = { ...p.active, driver, tick: race.ticks }

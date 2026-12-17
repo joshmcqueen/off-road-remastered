@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { elevation } from './course.ts'
+import { elevation as fandangoElevation } from './track.ts'
 import { axle, terrainRelief, tread } from './suspension.ts'
+import type { Circuit } from './circuit.ts'
 import type { State } from './types.ts'
 
 // Soft clay and a small, hard-edged chip with a lit upper face. Both share
@@ -26,9 +27,11 @@ const material = new THREE.MeshBasicMaterial({
   map: particleMap(), vertexColors: true, transparent: true, depthWrite: false
 })
 
-export function dustCloud(scene: THREE.Group) {
+export function dustCloud(scene: THREE.Group, circuit?: Pick<Circuit, 'classic' | 'elevation' | 'isWater'>) {
+  const elevation = circuit?.elevation ?? fandangoElevation
+  const classic = circuit?.classic ?? true
   const pool = Array.from({length: 56}, () => ({
-    x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, life: 0, size: 0, brightness: 0, chip: false,
+    x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, life: 0, size: 0, brightness: 0, chip: false, water: false,
   }))
   let next = 0
   const credit = [0, 0]
@@ -61,8 +64,12 @@ export function dustCloud(scene: THREE.Group) {
       const y = s.y - h * axle + c * tread * side
       const slide = THREE.MathUtils.clamp(-slip * side, 0, 1)
       const speed = THREE.MathUtils.clamp((s.speed - 16) / 39, 0, 1.6)
-      const rough = Math.abs(terrainRelief(x, y))
-      credit[i] += dt * speed * (4 + 33 * rough + 29 * slide)
+      const water = circuit?.isWater?.(x, y) ?? false
+      // Curvature under the contact patch, so ridges throw dirt but a
+      // steady grade doesn't. Fandango has additional painted bumps.
+      const rough = classic ? Math.abs(terrainRelief(x, y)) : Math.min(1, Math.abs(elevation(x, y) -
+        .5 * (elevation(x + 2 * c, y - 2 * h) + elevation(x - 2 * c, y + 2 * h))))
+      credit[i] += dt * speed * ((water ? 40 : 4 + 33 * rough) + 29 * slide)
       // Throw dirt sideways at both axles on landing. A short hop barely
       // disturbs the track, even with several hops in quick succession.
       credit[i] += impact * 6
@@ -71,13 +78,17 @@ export function dustCloud(scene: THREE.Group) {
         const p = pool[next]
         next = (next + 1) % pool.length
         const energy = Math.max(impact, rough, slide * .8)
-        p.chip = Math.random() < energy * .17
+        p.water = water
+        p.chip = Math.random() < (water ? .66 : energy * .17)
         const offset = impact ? -Math.random() * 2 * axle : 1
         p.x = x + c * offset
         p.y = y - h * offset
-        p.z = elevation(p.x, p.y) + .55
+        // Keep the burst on this lane if the tire overlaps a raised divider.
+        const surface = elevation(p.x, p.y)
+        const ground = classic ? surface : elevation(s.x, s.y)
+        p.z = (Math.abs(surface - ground) > 6 ? ground : surface) + .55
         const kick = (p.chip ? 17 : 5) + Math.random() * 6
-        const spread = side * (3 + 14 * impact + 12 * slide + Math.random() * 5)
+        const spread = side * ((water ? 12 : 3) + 14 * impact + 12 * slide + Math.random() * 5)
         p.dx = c * kick + h * spread
         p.dy = -h * kick + c * spread
         p.dz = p.chip ? 16 + Math.random() * 10 : 4
@@ -104,7 +115,8 @@ export function dustCloud(scene: THREE.Group) {
         const lift = (v - .5) * r
         uv.setXY(count, (u + Number(p.chip)) / 2, v)
         vertices.setXYZ(count, p.x + (u * 2 - 1) * r, p.z + lift, p.y - lift)
-        colors.setXYZW(count++, b, b * .48, b * .22, alpha)
+        if (p.water) colors.setXYZW(count++, b * .46, b * .82, b, alpha)
+        else colors.setXYZW(count++, b, b * .48, b * .22, alpha)
       }
     }
     geo.setDrawRange(0, count / 4 * 6)

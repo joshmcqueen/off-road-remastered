@@ -29,8 +29,7 @@ export function finishShop() {
 }
 
 export function shopArt(s: Setup): string {
-  const entry = s.scene === 'shop' ? nameEntry(s.name, s.cursor) :
-    s.scene === 'ready' ? podium(0) : parts(s)
+  const entry = s.scene === 'shop' ? nameEntry(s.name, s.cursor) : parts(s)
   const lives = `<div class="shop-lives" aria-label="3 trucks">${truckIcon('#e92b13').repeat(3)}</div>`
   const bays = [0, 1, 2, 3].map(i => `
     <div class="shop-bay">
@@ -40,13 +39,9 @@ export function shopArt(s: Setup): string {
       </div>
       ${i === 0 ? entry : podium(i)}
     </div>`)
-  const levels = s.scene === 'upgrades' && s.session.mode === 'original'
-    ? '<button type="button" data-levels aria-label="Level Select" aria-keyshortcuts="L"><kbd>L</kbd> Level Select</button>'
-    : ''
   return `<section class="speed-shop" aria-label="Ironman's Speed Shop">
     <div class="shop-garage">${garageArt()}</div>
     <div class="shop-bays">${bays.join('')}</div>
-    ${levels}
   </section>`
 }
 
@@ -110,16 +105,14 @@ function parts(s: Setup) {
       <small>${meter}</small>
     </button>`
   })
-  const free = s.session.mode === 'free'
-  const action = free ? 'Level Select' : s.session.retry ? 'Retry' : 'Next Race'
-  const tip = free ? 'Choose a track (L)' : s.session.retry ? 'Retry ' + s.session.course.name : 'Race ' + (s.session.number + 1)
+  const tip = 'Choose a track (L)'
   const current = shopOrder[s.cursor]
   return `<div class="parts" role="group" aria-label="Upgrade truck">
     ${buttons.join('')}
     <button type="button" data-part="5" aria-current="${s.cursor === 5}" tabindex="${s.cursor === 5 ? 0 : -1}"
-      aria-label="${action}" title="${tip}" ${free ? 'aria-keyshortcuts="L"' : ''}>
-      ${action.replace(' ', '<br>')}
-      ${free ? '<kbd>L</kbd>' : '<svg viewBox="0 0 64 48"><path fill="#0d1226" d="M4 13H32V4L60 24 32 44V35H4Z"/></svg>'}
+      aria-label="Level Select" title="${tip}" aria-keyshortcuts="L">
+      Level<br>Select
+      <kbd>L</kbd>
     </button><output>${current ? tips[current] : tip}</output>
   </div>`
 }

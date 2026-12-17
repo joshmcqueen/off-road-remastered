@@ -1,14 +1,17 @@
 import * as THREE from 'three'
-import { createCourse, elevation } from './course.ts'
+import { getCircuit, type Circuit } from './circuit.ts'
+import { dressCircuit } from './courseDetails.ts'
+import { nesCourses } from './courses.ts'
+import { createAtlasCourse } from './surface.ts'
 import { createTruck } from './truck.ts'
 import { createStadium } from './stadium.ts'
 import { createMarshal, createPickup } from './trackside.ts'
+import { createTrackProps } from './trackProps.ts'
 import { createPennants } from './pennants.ts'
-import { contactPaths, startingGrid } from './track.ts'
 import type { Race } from './race.ts'
 import type { State } from './types.ts'
 
-function createOverlay(parent: THREE.Group) {
+function createOverlay(parent: THREE.Group, { contactPaths, elevation }: Circuit) {
   const layer = new THREE.Group()
   parent.add(layer)
   const material = (color: number) => new THREE.LineBasicMaterial({
@@ -50,7 +53,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
   const scene = new THREE.Scene()
   const map = new THREE.Group()
-  // A unit of NES y or NES height projects to exactly one vertical unit.
+  // A unit of course y or height projects to exactly one vertical unit.
   map.scale.set(1, Math.SQRT2, Math.SQRT2)
   scene.add(map)
   scene.add(new THREE.HemisphereLight(0xfff9f0, 0xc2b7db, 2.05))
@@ -68,20 +71,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   sun.shadow.radius = 2.6
   scene.add(sun, sun.target)
   const camera = new THREE.OrthographicCamera(-150, 150, 110, -110, 1, 1200)
-  createCourse(map)
-  const pennants = createPennants(map)
-  // The selector shares the course, markers and lights, but no race objects.
-  const previewLayer = 1
-  scene.traverse(object => object.layers.enable(previewLayer))
   createStadium(map)
-  const marshal = createMarshal(map)
-  const pickup = createPickup(map)
-  const trucks = startingGrid.map((_, i) => {
-    const group = new THREE.Group()
-    map.add(group)
-    return {group, ...createTruck(group, i)}
-  })
-  const diagnostics = createOverlay(map)
+  map.getObjectByName('Arena')!.renderOrder = -2
+  let active: ReturnType<typeof createField> | undefined
   let flightCeiling: number
 
   function resize() {
@@ -91,77 +83,83 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     renderer.setSize(w, h, false)
     // Keep both ends of the circuit on screen. Slightly wider framing mimics
     // the stretch of the reference and uses the extra room on wide displays.
-    const viewH = Math.max(222, 272 / aspect)
-    const viewW = Math.max(272, viewH * aspect / 1.16)
+    const snes = active?.circuit.course.platform === 'snes'
+    const viewH = Math.max(snes ? 242 : 228, 272 / aspect)
+    const viewW = Math.max(272, viewH * aspect / (snes ? 1.22 : 1.16))
     camera.left = -viewW / 2
     camera.right = viewW / 2
     camera.top = viewH / 2
     camera.bottom = -viewH / 2
-    const centerY = 125 - viewH * .025
+    const centerY = 119
     const center = centerY * Math.SQRT2
     // In projected course units (y - z), reserve the HUD's 4.4 em and
     // the silhouette above the wheelbase, including pitch during a jump.
-    flightCeiling = centerY - viewH / 2 + 4.4 * Math.min(.02, .0152 * aspect) * viewH + 11
+    flightCeiling = centerY - viewH / 2 + 4.4 * Math.min(.02, .0152 * aspect) * viewH + 11 - (active?.offset ?? 0)
     camera.position.set(128, 440, center + 440)
     camera.lookAt(128, 0, center)
     camera.updateProjectionMatrix()
   }
-  resize()
-
-  let thumbnail: HTMLCanvasElement | undefined
-  function preview(): HTMLCanvasElement {
-    if (thumbnail) return thumbnail
-    // Use a separate camera and framebuffer so opening Level Select mid-race
-    // never moves the live camera, redraws the trucks or resizes their canvas.
-    const view = new THREE.OrthographicCamera(-134, 134, 104, -104, 1, 1200)
-    const center = 128 * Math.SQRT2
-    view.position.set(131, 440, center + 440)
-    view.lookAt(131, 0, center)
-    view.layers.set(previewLayer)
-    const width = 1200, height = 616
-    const target = new THREE.WebGLRenderTarget(width, height, { colorSpace: THREE.SRGBColorSpace, samples: 4 })
-    const pixels = new Uint8Array(width * height * 4)
-    const previous = renderer.getRenderTarget(), planes = renderer.clippingPlanes, alpha = renderer.getClearAlpha()
-    try {
-      renderer.setRenderTarget(target)
-      renderer.setClearAlpha(0)
-      // Trim the buried sections of retaining walls at the stadium floor.
-      renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -20 * Math.SQRT2)]
-      renderer.render(scene, view)
-      renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels)
-    } finally {
-      renderer.setRenderTarget(previous)
-      renderer.setClearAlpha(alpha)
-      renderer.clippingPlanes = planes
-      target.dispose()
-    }
-    const image = new ImageData(width, height)
-    // WebGL rows run from bottom to top.
-    for (let y = 0; y < height; y++) {
-      const start = (height - 1 - y) * width * 4
-      image.data.set(pixels.subarray(start, start + width * 4), y * width * 4)
-    }
-    thumbnail = document.createElement('canvas')
-    thumbnail.width = width
-    thumbnail.height = height
-    thumbnail.getContext('2d')!.putImageData(image, 0, 0)
-    return thumbnail
-  }
-
   function render(s: Race | State, dt: number, debug: boolean, finishTick = 0) {
     // The solo replay fixture supplies only the original player's State.
-    const racing = 'trucks' in s
-    const field = racing ? s.trucks : [s]
-    pennants(field, dt)
-    trucks.forEach(({group, update}, i) => {
+    const race = 'trucks' in s ? s : undefined
+    const circuit = race?.circuit ?? getCircuit(nesCourses[0])
+    if (active?.circuit !== circuit) {
+      if (active) disposeField(active.root)
+      active = createField(circuit)
+      map.add(active.root)
+      resize()
+    }
+    const field = 'trucks' in s ? s.trucks : [s]
+    active.pennants(field, dt)
+    active.props(field, dt)
+    active.trucks.forEach(({group, update}, i) => {
       group.visible = i < field.length
       if (group.visible) update(field[i], dt, flightCeiling)
     })
-    if (racing && s.order?.length) marshal(11 + finishTick % 60, true)
-    else marshal(racing ? s.ticks - s.grid : 0, racing)
-    pickup(racing ? s : undefined)
-    diagnostics(field[0], debug)
+    if (race?.order?.length) active.marshal(11 + finishTick % 60, true)
+    else active.marshal(race ? race.ticks - race.grid : 0, !!race)
+    active.pickup(race)
+    active.diagnostics(field[0], debug)
     renderer.render(scene, camera)
   }
-  return { resize, render, preview }
+  return { resize, render }
+}
+
+function createField(circuit: Circuit) {
+  const root = new THREE.Group()
+  // Keep the native projection while lifting the lowest road above the
+  // stadium floor. Equal offsets in height and depth cancel on screen.
+  const offset = (circuit.course.platform === 'nes' ? 35 : 30) - circuit.imageTop
+  root.position.set(0, 36, 36 + offset)
+  createAtlasCourse(root, circuit)
+  dressCircuit(root, circuit)
+  const props = createTrackProps(root, circuit)
+  const pennants = createPennants(root, circuit)
+  const marshal = createMarshal(root, circuit)
+  const pickup = createPickup(root, circuit)
+  const trucks = circuit.startingGrid.map((_, i) => {
+    const group = new THREE.Group()
+    root.add(group)
+    return { group, ...createTruck(group, i, circuit) }
+  })
+  const diagnostics = createOverlay(root, circuit)
+  return { root, offset, circuit, props, pennants, marshal, pickup, trucks, diagnostics }
+}
+
+// Keep only the active field on the GPU, even when touring the whole catalog.
+function disposeField(root: THREE.Group) {
+  root.removeFromParent()
+  const resources = new Set<THREE.Material | THREE.Texture | THREE.BufferGeometry>()
+  root.traverse(object => {
+    if (object instanceof THREE.InstancedMesh) object.dispose()
+    if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Sprite) {
+      resources.add(object.geometry)
+      const materials = Array.isArray(object.material) ? object.material : [object.material]
+      for (const material of materials) {
+        resources.add(material)
+        for (const value of Object.values(material)) if (value instanceof THREE.Texture) resources.add(value)
+      }
+    }
+  })
+  resources.forEach(resource => resource.dispose())
 }

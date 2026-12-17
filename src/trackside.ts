@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { assembly } from './assembly.ts'
+import type { Circuit } from './circuit.ts'
 import type { Race } from './race.ts'
 import { sampleHeight } from './track.ts'
+import { starterPosition } from './trackProps.ts'
 
 const { sin, cos, PI } = Math
 const { smoothstep } = THREE.MathUtils
@@ -51,7 +53,7 @@ function checkerFlag() {
 }
 
 /** Pink-shirted starter, facing the track. Tick zero is the instant of release. */
-export function createMarshal(parent: THREE.Group) {
+export function createMarshal(parent: THREE.Group, circuit?: Circuit) {
   const skin = 0xe78e59
   const uniform = assembly()
   for (const side of [-1, 1]) {
@@ -70,7 +72,7 @@ export function createMarshal(parent: THREE.Group) {
   uniform.box(ink, -2.34, 4.23, -.42, 1.04, 1.14, 1.07)
 
   const marshal = solid(uniform)
-  marshal.position.set(115, 34.6, 246)
+  marshal.position.copy(starterPosition(circuit))
   parent.add(marshal)
   const sleeve = assembly()
   sleeve.bar(pink, .69, [0,-.4,0], [0,1.38,0])
@@ -97,7 +99,7 @@ export function createMarshal(parent: THREE.Group) {
 }
 
 /** A small, tied canvas sack with a raised dollar stamp facing the camera. */
-export function createPickup(parent: THREE.Group) {
+export function createPickup(parent: THREE.Group, circuit?: Circuit) {
   const group = new THREE.Group()
   parent.add(group)
   const profile = [[0,-3.2], [2.4,-3.2], [3.27,-2.6], [3.68,-1.45], [3.5,-.1],
@@ -148,7 +150,8 @@ export function createPickup(parent: THREE.Group) {
     group.visible = !!item
     if (!item || !race) return
     const {x, y} = item.site
-    group.position.set(x, sampleHeight(x, y), y)
+    const z = circuit ? circuit.elevation(x, y) : sampleHeight(x, y)
+    group.position.set(x, z, y)
     const collected = race.pickups.collected
     popup.visible = !!collected
     shadow.visible = !collected

@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { assembly } from './assembly.ts'
 import { direction } from './physics.ts'
-import { elevation } from './course.ts'
+import { elevation as fandangoElevation } from './track.ts'
 import { dustCloud } from './dust.ts'
 import { axle, createSuspension, terrainRelief, tread, visibleLift } from './suspension.ts'
+import type { Circuit } from './circuit.ts'
 import type { State } from './types.ts'
 
 const { PI, sin, cos } = Math
@@ -131,7 +132,7 @@ function numberPlate(decal: string) {
   return plate
 }
 
-function contactShadow(scene: THREE.Group) {
+function contactShadow(scene: THREE.Group, elevation: typeof fandangoElevation, classic: boolean) {
   const map = texture(ctx => {
     const gradient = ctx.createRadialGradient(64, 64, 16, 64, 64, 64)
     gradient.addColorStop(0, '#1a091b')
@@ -151,14 +152,29 @@ function contactShadow(scene: THREE.Group) {
   shadow.frustumCulled = false
   shadow.renderOrder = -1
   scene.add(shadow)
-  return (s: State, yaw: number, air: number) => {
+  return (s: State, yaw: number, air: number, ground: number) => {
     const rise = clamp(air / 9, 0, 1)
     const spread = 1 + .22 * rise
     const c = cos(yaw) * spread, h = sin(yaw) * spread
     for (let i = 0; i < vertices.count; ++i) {
-      const x = s.x + base.getX(i) * c + base.getZ(i) * h
-      const y = s.y - base.getX(i) * h + base.getZ(i) * c
-      vertices.setXYZ(i, x, elevation(x, y) + 0.14, y)
+      let x = s.x + base.getX(i) * c + base.getZ(i) * h
+      let y = s.y - base.getX(i) * h + base.getZ(i) * c
+      let z = elevation(x, y)
+      // A shadow can span a divider at a hairpin. Pull its outside edge
+      // back onto this deck rather than stretching across a retaining wall.
+      if (!classic && Math.abs(z - ground) > 6) {
+        let lo = 0, hi = 1
+        for (let j = 0; j < 4; j++) {
+          const t = (lo + hi) / 2
+          const height = elevation(lerp(s.x, x, t), lerp(s.y, y, t))
+          if (Math.abs(height - ground) > 6) hi = t
+          else lo = t
+        }
+        x = lerp(s.x, x, lo)
+        y = lerp(s.y, y, lo)
+        z = elevation(x, y)
+      }
+      vertices.setXYZ(i, x, z + 0.14, y)
     }
     vertices.needsUpdate = true
     material.opacity = lerp(.9, .4, rise)
@@ -195,7 +211,9 @@ function headingAngle(heading: number) {
 const wheel = wheelGeometry()
 const paint = new THREE.MeshLambertMaterial({vertexColors: true})
 
-export function createTruck(scene: THREE.Group, index = 0) {
+export function createTruck(scene: THREE.Group, index = 0, circuit?: Circuit) {
+  const classic = circuit?.classic ?? true
+  const elevation = circuit?.elevation ?? fandangoElevation
   const shell = new THREE.Group()
   const livery = liveries[index]
   const body = new THREE.Mesh(bodyGeometry(livery), paint)
@@ -214,8 +232,8 @@ export function createTruck(scene: THREE.Group, index = 0) {
     }
   }
   scene.add(shell)
-  const shadow = contactShadow(scene)
-  const dust = dustCloud(scene)
+  const shadow = contactShadow(scene, elevation, classic)
+  const dust = dustCloud(scene, circuit)
   const suspension = createSuspension()
   const travel = [0, 0, 0, 0]
   let lastTick = -1, lastX = 0, lastY = 0, lastYaw = 0
@@ -229,7 +247,15 @@ export function createTruck(scene: THREE.Group, index = 0) {
     // Use absolute flight height so a change in the integer ground sample
     // cannot kick the truck upward in the middle of a jump.
     const air = s.airborne ? Math.max(0, s.z - ground) : 0
-    const heightAt = (x: number, z: number) => elevation(s.x + x * c + z * h, s.y - x * h + z * c)
+    function contact(x: number, y: number) {
+      const height = elevation(x, y)
+      if (classic) return height
+      // Neighboring lanes can differ by tens of units. Fade out the
+      // impossible step instead of letting a tire tip the cab over.
+      const rise = height - ground
+      return ground + rise * (1 - THREE.MathUtils.smoothstep(Math.abs(rise), 3, 7))
+    }
+    const heightAt = (x: number, z: number) => contact(s.x + x * c + z * h, s.y - x * h + z * c)
     if (reset) turn = spin = 0
     if (lastTick !== s.tick && !reset) {
       const ticks = s.tick - lastTick
@@ -244,25 +270,34 @@ export function createTruck(scene: THREE.Group, index = 0) {
     bank = lerp(bank, s.airborne ? 0 : clamp(roll, -0.31, 0.31), settle)
     shell.rotation.set(bank, yaw, pitch, 'YZX')
     const lift = visibleLift(air, s.y - ground - flightCeiling)
-    shell.position.set(s.x, ground + lift + 0.08, s.y)
     const response = reset ? 1 : 1 - Math.exp(-dt * 60)
+    // When straddling a trough the wheels support the chassis above its
+    // center sample. Use the higher diagonal, limited by suspension travel.
+    let support = 0
     for (const [i, w] of wheels.entries()) {
       const {x, z} = w.position
       const u = s.x + x * c + z * h, v = s.y - x * h + z * c
-      const difference = elevation(u, v) - ground - x * sin(pitch) + z * sin(bank)
+      const difference = contact(u, v) - ground - x * sin(pitch) + z * sin(bank)
+      travel[i] = classic && !s.airborne ? difference + .65 * terrainRelief(u, v) : difference
+    }
+    if (!classic && !s.airborne) {
+      support = clamp(Math.max(travel[0] + travel[3], travel[1] + travel[2]) / 2, 0, 1.25)
+    }
+    shell.position.set(s.x, ground + lift + support + 0.08, s.y)
+    for (const [i, w] of wheels.entries()) {
       // Let each tire hang only as far as its own clearance allows.
-      const offset = s.airborne ? clamp(difference - air, -.62, .68)
-        : clamp(difference + .65 * terrainRelief(u, v), -.56, .68)
+      const offset = s.airborne ? clamp(travel[i] - air, -.62, .68)
+        : clamp(travel[i] - support, -.56, .68)
       travel[i] = s.airborne ? 0 : offset
       w.position.y = lerp(w.position.y, radius + offset, response)
-      w.rotation.set(0, x < 0 ? turn : 0, spin, 'YXZ')
+      w.rotation.set(0, w.position.x < 0 ? turn : 0, spin, 'YXZ')
     }
     const ride = suspension(s, dt, ground, turn, travel)
     body.position.y = ride.height
     body.rotation.set(ride.roll, 0, ride.pitch)
     flames.visible = ride.boosting || s.boost > 0 || s.speed > 72
     if (flames.visible) flames.scale.x = 1 + 0.18 * sin(s.tick * 2.3)
-    shadow(s, yaw, air)
+    shadow(s, yaw, air, ground)
     dust(s, dt, yaw, ride.impact, reset)
     lastX = s.x
     lastY = s.y

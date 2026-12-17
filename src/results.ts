@@ -15,19 +15,19 @@ export function finishArt(s: Setup) {
 }
 
 export function podiumArt(s: Setup) {
-  const { result, times } = s.session
-  const columns = result!.order.map((n, place) => {
-    const record = times[n]
-    const format = (ticks: number) => record.wins ? raceTime(Math.round(ticks)) : '99.99'
+  const result = s.session.result!
+  const columns = result.order.map((n, place) => {
     // Both atlases are in truck order, independent of the finishing order.
     const winner = place === 0
+    // The race stops as soon as the winner crosses the stripe.
+    const time = winner ? raceTime(result.ticks) : '99.99'
     const x = (n % 2) * -50, y = Math.floor(n / 2) * -50
     return `<article data-driver="${n}" style="--team:${paints[n]}">
       <header>
         <strong>${ranks[place]} <span>${n ? 'IVAN' : s.name}</span></strong>
-        <div>$ <span>${String(n ? 0 : result!.payout).padStart(8, '0')}</span></div>
-        <div>Av. <span>${format(record.sum / record.wins)}</span></div>
-        <div>Best <span>${format(record.best)}</span></div>
+        <div>$ <span>${String(n ? 0 : result.payout).padStart(8, '0')}</span></div>
+        <div>Av. <span>${time}</span></div>
+        <div>Best <span>${time}</span></div>
       </header>
       <div class="portrait">
         <img class="podium-pair" alt="" data-pose="${winner ? 'winner' : 'placed'}"
@@ -41,10 +41,9 @@ export function podiumArt(s: Setup) {
 }
 
 export function pointsArt(s: Setup) {
-  const total = s.scene === 'total'
-  const points = total ? s.session.points : s.session.result!.payout / 1000
-  return `<section class="points-card" aria-label="${total ? 'Total' : 'Race'} points">${paints.map((paint, i) => {
-    const digits = String(i ? 0 : points).padStart(total ? 6 : 3, '0')
-    return `<div style="--team:${paint}"><b>${i + 1}</b><span>${total ? 'Total ' + digits : 'Wins ' + digits + ' points'}</span></div>`
+  const points = s.session.result!.payout / 1000
+  return `<section class="points-card" aria-label="Race points">${paints.map((paint, i) => {
+    const digits = String(i ? 0 : points).padStart(3, '0')
+    return `<div style="--team:${paint}"><b>${i + 1}</b><span>Wins ${digits} points</span></div>`
   }).join('')}</section>`
 }

@@ -1,20 +1,19 @@
-import * as THREE from 'three'
-
-const width = 272, height = 64
-
-// Project the clay onto the exposed faces of the cut banks.
-export function bankUV(x: number, y: number, z: number) {
-  const top = y > 200 ? 164 : 96
-  return [x / width, 1 - (y - z - top) / height]
-}
-
-export function bankMap(random: () => number) {
-  const canvas = document.createElement('canvas')
-  canvas.width = width * 8
-  canvas.height = height * 8
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  ctx.scale(8, 8)
-  ctx.fillStyle = '#8e3e22'
+// Cut banks below the upper lanes. Add relief to the same neutral-gray
+// layer as the tire wear. Both contours terminate underneath the rails.
+export function paintBanks(ctx: CanvasRenderingContext2D) {
+  let seed = 91733
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const width = 256, height = 64
+  ctx.save()
+  ctx.clip(new Path2D('M0 59H71L90 75H98L101 80V85L96 91H80L60 101L36 107H30L0 116Z ' +
+    'M256 59H201L183 75H172L165 81L168 91H196L213 106H256Z'))
+  ctx.translate(0, 55)
+  ctx.globalAlpha = .68
+  const shade = ctx.createLinearGradient(0, 5, 0, 54)
+  shade.addColorStop(0, '#585858')
+  shade.addColorStop(.45, '#707070')
+  shade.addColorStop(1, '#808080')
+  ctx.fillStyle = shade
   ctx.fillRect(0, 0, width, height)
 
   // Short shelves of ochre among darker patches of compacted earth.
@@ -66,15 +65,5 @@ export function bankMap(random: () => number) {
     ctx.fillStyle = i % 3 ? '#4d1b1160' : '#eba5646a'
     ctx.fillRect(random() * width, random() * height, size, size * .6)
   }
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
-  for (let p = 0; p < pixels.data.length; p += 4) {
-    const grain = (random() - .5) * 46
-    pixels.data[p] += grain
-    pixels.data[p + 1] += grain * .75
-    pixels.data[p + 2] += grain * .5
-  }
-  ctx.putImageData(pixels, 0, 0)
-  const map = new THREE.CanvasTexture(canvas)
-  map.colorSpace = THREE.SRGBColorSpace
-  return map
+  ctx.restore()
 }

@@ -5,7 +5,7 @@ import type { Race } from './race.ts'
 import type { Cue } from './setup.ts'
 import type { State } from './types.ts'
 
-const interactive = new Set<Scene>(['players', 'shop', 'country', 'modes', 'levels', 'custom', 'exitRun', 'upgrades'])
+const interactive = new Set<Scene>(['players', 'shop', 'country', 'levels', 'upgrades'])
 
 // The only synthesized sound is the looping motor. Speed, throttle and
 // flight still control the pitch of its two uneven exhaust pulses.

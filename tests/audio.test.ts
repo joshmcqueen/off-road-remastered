@@ -31,7 +31,7 @@ test('only selections, movement and edits sound during setup', t => {
   audio.menu('confirm', true)
   assert.deepEqual(cues, ['confirm', 'move', 'type', 'type', 'confirm', 'move', 'confirm'])
 
-  for (const scene of ['modes', 'levels', 'custom', 'exitRun'] as const) {
+  for (const scene of ['levels', 'upgrades'] as const) {
     cues.length = 0
     audio.setScene(scene)
     audio.menu('move', false)

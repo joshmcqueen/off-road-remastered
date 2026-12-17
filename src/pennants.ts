@@ -1,5 +1,8 @@
 import * as THREE from 'three'
+import { blasterMarkers } from './blaster.ts'
+import type { Circuit } from './circuit.ts'
 import { direction } from './physics.ts'
+import { visualElevation } from './visualElevation.ts'
 import { rails, sampleHeight } from './track.ts'
 import type { State } from './types.ts'
 
@@ -10,11 +13,39 @@ const divider = {
   y: THREE.MathUtils.lerp(inner[13].y, inner[14].y, .4)
 }
 const mounts = [inner[17], inner[2], divider, inner[8]]
+
+// NES backgrounds have no flag sprites. Match the same hairpins and
+// divider tips as the SNES courses, in each NES background's pixel coordinates.
+const nesMounts: Record<string, [number, number][]> = {
+  sidewinder: [[76,35], [190,43], [115,74], [37,118], [190,125]],
+  'huevos-grande': [[108,69], [208,117]],
+  'big-dukes': [[133,76], [60,123], [116,125]],
+  'hurricane-gulch': [[25,84], [158,99], [107,132]],
+  wipeout: [[134,41], [84,75], [177,87], [125,107]],
+  blaster: [[149,90], [125,138]],
+  cliffhanger: [[44,27], [61,27]],
+}
+
+function anchors(circuit?: Circuit) {
+  if (!circuit || circuit.classic) {
+    return mounts.map(({ x, y }) => ({ x, y, z: sampleHeight(x, y) + 3.2 }))
+  }
+  // The SNES stores each 16px sprite's center. Anchor the foot of the
+  // white pole to the projected surface, including non-drivable rail tops.
+  const pixels = circuit.course.id === 'snes-blaster'
+    ? blasterMarkers.map(({ x, row }) => [x, row])
+    : circuit.markers?.map(({ x, y, z }) => [x - 1.5, y - z + 6.5]) ?? nesMounts[circuit.course.id] ?? []
+  return pixels.map(([x, row]) => {
+    const z = visualElevation(circuit, x, row)
+    return { x, y: row + circuit.imageTop + z, z }
+  })
+}
+
 const height = 14
 const material = new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide})
 
 // One mesh per marker. The cloth's hoist follows the same curve as the pole.
-function pennant(parent: THREE.Group, x: number, y: number) {
+function pennant(parent: THREE.Group, x: number, y: number, z: number) {
   const pole = new THREE.CylinderGeometry(.25, .35, height, 6, 7).translate(0, height / 2, 0)
   const rod = pole.getAttribute('position')
   const vertices = Array.from(rod.array), indices = Array.from(pole.index!.array)
@@ -39,7 +70,7 @@ function pennant(parent: THREE.Group, x: number, y: number) {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   const flag = new THREE.Mesh(geometry, material)
   flag.castShadow = true
-  flag.position.set(x, sampleHeight(x, y) + 3.2, y)
+  flag.position.set(x, z, y)
   parent.add(flag)
 
   let bend = 0, swing = 0, phase = 0, nearby = 0
@@ -94,8 +125,8 @@ function pennant(parent: THREE.Group, x: number, y: number) {
   }
 }
 
-export function createPennants(parent: THREE.Group) {
-  const flags = mounts.map(({ x, y }) => pennant(parent, x, y))
+export function createPennants(parent: THREE.Group, circuit?: Circuit) {
+  const flags = anchors(circuit).map(({ x, y, z }) => pennant(parent, x, y, z))
   let lastTick = 0
   return (trucks: readonly State[], dt: number) => {
     const tick = trucks[0].tick

@@ -5,9 +5,9 @@ import { dustCloud } from '../src/dust.ts'
 import { createState } from '../src/physics.ts'
 import { axle, tread } from '../src/suspension.ts'
 
-function fixture() {
+function fixture(circuit?: Parameters<typeof dustCloud>[1]) {
   const group = new THREE.Group()
-  const update = dustCloud(group)
+  const update = dustCloud(group, circuit)
   const { geometry } = group.children[0] as THREE.Mesh
   const truck = Object.freeze({ ...createState(), speed: 55 })
   update(truck, 0, 0, 0, true)
@@ -41,4 +41,33 @@ test('bigger impacts throw more clay, which clears on restart', () => {
   assert.equal(geometry.drawRange.count, 0)
   update(truck, .016, 0, .9, false)
   assert.ok(geometry.drawRange.count > hop)
+})
+
+test('other courses throw clay from their own ridges and blue spray from submerged tires', () => {
+  const { update, truck, geometry } = fixture({
+    classic: false,
+    elevation: x => 74 + Math.max(0, 1 - Math.abs(x - 140)),
+    isWater: (_x, y) => y > 200,
+  })
+  // A painted bump on Fandango is flat ground here.
+  update({ ...truck, x: 112 - axle, y: 106 - tread }, .05, 0, 0, false)
+  assert.equal(geometry.drawRange.count, 0)
+  update({ ...truck, x: 140 - axle, y: 150 }, .05, 0, 0, false)
+  assert.ok(geometry.drawRange.count > 0)
+  const colors = geometry.getAttribute('color')
+  assert.ok(colors.getX(0) > colors.getZ(0))
+  update({ ...truck, x: 160, y: 200 }, .05, 0, 0, false)
+  // Existing dust retains its color. Only one rear tire is in water.
+  const pos = geometry.getAttribute('position')
+  let spray = 0
+  for (let i = 0; i < geometry.drawRange.count / 6 * 4; i += 4) {
+    const z = (pos.getY(i) + pos.getY(i + 2)) / 2
+    assert.ok(z > 74 && z < 77)
+    if (colors.getZ(i) > colors.getX(i)) {
+      assert.ok(pos.getZ(i) > 200)
+      spray++
+    }
+  }
+  assert.ok(colors.getX(0) > colors.getZ(0))
+  assert.ok(spray > 0)
 })

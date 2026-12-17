@@ -59,7 +59,10 @@ export class Hud {
   }
 
   update(race: Race, name: string, country: number) {
-    setLabel(this.course, race.course.name)
+    if (this.course.textContent !== race.course.name) {
+      this.course.textContent = race.course.name
+      this.course.style.fontSize = Math.min(1.84, 18.5 / race.course.name.length) + 'em'
+    }
     setLabel(this.driver, name)
     if (this.country !== country) {
       this.country = country

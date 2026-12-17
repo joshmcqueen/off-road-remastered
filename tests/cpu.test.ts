@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { FixedClock } from '../src/controls.ts'
+import { originalCourses } from '../src/courses.ts'
 import { createState } from '../src/physics.ts'
 import { createRace, stepRace } from '../src/race.ts'
+import { Session } from '../src/session.ts'
 import { isDrivable, world } from '../src/track.ts'
 
 const idle = { throttle: false, left: false, right: false, nitro: false }
@@ -70,7 +72,7 @@ test('the same driving inputs reproduce every truck and race counter across fram
   assert.deepEqual(run(30), run(144))
 })
 
-test('the opening field finishes four laps and later races adapt to wins and lead changes', () => {
+test('the classic field finishes four laps and adjusts pace when the player leads', () => {
   const race = createRace()
   while (!race.order && race.ticks <= 6000) stepRace(race, idle)
   assert.equal(race.order?.length, 4)
@@ -86,4 +88,47 @@ test('the opening field finishes four laps and later races adapt to wins and lea
   next.catchUp += 8
   for (let i = 0; i < 8; i++) stepRace(next, { ...idle, throttle: true })
   assert.deepEqual(next.pace.slice(1), [48,75,84])
+})
+
+test('the field can finish every selectable course with a parked player', () => {
+  for (const course of originalCourses) {
+    const session = new Session()
+    session.selectCourse(course)
+    const race = createRace(session)
+    while (!race.order && race.ticks < 6000) {
+      stepRace(race, idle)
+      for (const truck of race.trucks) {
+        assert.ok(race.circuit.isDrivable(truck.x, truck.y), `${course.id} off the road at tick ${race.ticks}`)
+      }
+    }
+    assert.equal(race.order?.length, 4, `${course.id} timed out`)
+    assert.equal(race.order?.[3], 0, course.id)
+    for (const i of [1, 2, 3]) {
+      assert.equal(race.laps[i], course.laps, `${course.id} truck ${i + 1} fell behind`)
+    }
+  }
+})
+
+test('rivals take both roads on each split course', () => {
+  // Points well inside each branch, away from the fork and rejoin.
+  const forks = [
+    { id: 'snes-cuttoff-pass', main: [16, 126], alternate: [78, 149] },
+    { id: 'snes-shortcut', main: [24, 118], alternate: [130, 145] },
+  ]
+  for (const { id, main, alternate } of forks) {
+    const session = new Session()
+    session.selectCourse(originalCourses.find(course => course.id === id)!)
+    const race = createRace(session)
+    const routes = [main, alternate].map(([x, y]) => ({ x, y, drivers: new Set<number>() }))
+    while (!race.order && race.ticks < 6000) {
+      stepRace(race, idle)
+      for (const { x, y, drivers } of routes) {
+        for (const i of [1, 2, 3]) {
+          const truck = race.trucks[i]
+          if (Math.hypot(truck.x - x, truck.y - y) < 12) drivers.add(i)
+        }
+      }
+    }
+    for (const { drivers } of routes) assert.equal(drivers.size, 3, id)
+  }
 })

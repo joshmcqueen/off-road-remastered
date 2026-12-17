@@ -1,4 +1,4 @@
-import { originalCourses, type Course } from './courses.ts'
+import { nesCourses, type Course } from './courses.ts'
 import catalog from './generated/music.json' with { type: 'json' }
 import { countries, type Card } from './setup.ts'
 
@@ -10,7 +10,7 @@ export const tracks = catalog.map(track => ({
 export type Track = typeof tracks[number]
 
 const menu = tracks.find(t => t.id === 0x11)!
-const qualifying = tracks.find(t => t.id === 0x10)!
+const rivalWin = tracks.find(t => t.id === 0x10)!
 
 /** Game music shares the game's clock. The jukebox uses its own media element. */
 export class Score {
@@ -40,13 +40,11 @@ export class Score {
     return pending
   }
 
-  scene(scene: Scene, winnerCountry?: number, course: Course = originalCourses[0]) {
-    // The Race 1 card lets qualifying ring out without starting a new cue.
-    if (scene === 'race1') return
-    const track = ['credits', 'points', 'total', 'timeout', 'nextRace'].includes(scene) ? undefined :
+  scene(scene: Scene, winnerCountry?: number, course: Course = nesCourses[0]) {
+    const track = ['credits', 'points', 'timeout'].includes(scene) ? undefined :
       scene === 'finish' ? tracks.find(t => t.id === 0x13) :
       scene === 'podium' && winnerCountry !== undefined ? tracks.find(t => t.title === countries[winnerCountry]) :
-      scene === 'qualifying' || scene === 'podium' ? qualifying :
+      scene === 'podium' ? rivalWin :
       scene === 'grid' || scene === 'race' ? tracks.find(t => t.id === course.cue) : menu
     if (track === this.current && scene !== 'grid') return
 

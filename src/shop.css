@@ -23,14 +23,6 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 1%;
 }
-.speed-shop [data-levels] {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  height: 5%;
-  font: 700 .65em/1 'Barlow Condensed', sans-serif;
-}
 .shop-bay { position: relative; --paint: #ed2113; --flash: #ff6743; --shade: #780817 }
 .shop-bay:nth-child(2) { --paint: #ffce08; --flash: #ffef60; --shade: #bc6101 }
 .shop-bay:nth-child(3) { --paint: #0959dc; --flash: #3e9cff; --shade: #051785 }

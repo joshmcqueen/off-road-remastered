@@ -36,6 +36,7 @@
 }
 .hud-trucks svg { width: 2.98em }
 .hud-course h1 {
+  white-space: nowrap;
   margin: 0 -1em 0 -.3em;
   padding-right: 1em;
   display: grid;

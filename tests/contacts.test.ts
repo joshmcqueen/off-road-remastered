@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resolveContacts } from '../src/contacts.ts'
 import { createState, step } from '../src/physics.ts'
-import { isDrivable } from '../src/track.ts'
+import { isDrivable, world } from '../src/track.ts'
 import type { State } from '../src/types.ts'
 
 const truck = (x: number, speed = 0, heading = 0) => ({
@@ -51,6 +51,16 @@ test('side contact at the outer wall yields space on the open side only', () => 
   assert.ok(outer.y - inner.y > 8.95)
   onTrack(outer)
   onTrack(inner)
+})
+
+test('separation and impact use the selected course boundaries', () => {
+  const lead = truck(130, 20), chase = truck(141, 80)
+  resolveContacts([lead, chase], {
+    ...world,
+    collide: (_, __, x, y) => x < 130 ? { x: 130, y, nx: 1, ny: 0, wall: 0 } : null,
+  })
+  assert.equal(lead.x, 130)
+  assert.ok(chase.x - lead.x > 12.95)
 })
 
 test('simultaneous landings separate deterministically even with coincident centers', () => {

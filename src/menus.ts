@@ -1,7 +1,8 @@
-import { glove } from './country.ts'
-import { originalCourses } from './courses.ts'
+import { collections, type Setup } from './setup.ts'
+import type { Course } from './courses.ts'
+import { blasterMarkers, blasterSpans, cableRow, flagColors, stayHeight } from './blaster.ts'
+import { courseImage as image } from './courseImage.ts'
 import { garageArt } from './garage.ts'
-import type { Setup } from './setup.ts'
 import './menus.css'
 
 // All the painted signs share a stamped metal rim, bolt heads and reflections.
@@ -55,11 +56,6 @@ const fittings = `<svg width="0" height="0" aria-hidden="true" style="position:a
   </defs>
 </svg>`
 
-function option(s: Setup, index: number) {
-  const selected = s.menuIndex === index
-  return `type="button" data-option="${index}" tabindex="${selected ? 0 : -1}" aria-current="${selected}"`
-}
-
 function plate(label: string, color: string, laps?: number) {
   const width = Math.min(laps ? 440 : 520, label.length * 54)
   return `<svg class="menu-plate ${color}" viewBox="0 0 800 124" aria-hidden="true">
@@ -84,71 +80,116 @@ function plate(label: string, color: string, laps?: number) {
   </svg>`
 }
 
-function sign(s: Setup, index: number, label: string, color: string) {
-  return `<button class="mode-sign" ${option(s, index)} aria-label="${label}">
-    ${plate(label, color)}${glove}
-  </button>`
-}
-
-function picker(s: Setup) {
-  const {name, laps} = originalCourses[s.courseIndex]
-  const warning = s.inRunPicker && s.session.mode === 'original'
-  return `<div class="course-choice">
-    <button ${option(s, 0)} aria-label="${name}" aria-description="${laps} laps">
-      ${plate(name, 'gold', laps)}
-      <div id="course-preview"></div>
-    </button>
-    ${originalCourses.length > 1 ? `
-      <button type="button" data-cycle="-1" aria-label="Previous track">‹</button>
-      <button type="button" data-cycle="1" aria-label="Next track">›</button>` : ''}
-    ${warning ? '<p>Choosing a track ends Original Game</p>' : ''}
+function tabBar(s: Setup) {
+  return `<div class="course-tabs" role="tablist" aria-label="Track collection">
+    ${collections.map(({name, id}, i) => `
+      <button type="button" role="tab" id="tab-${id}" data-platform="${id}" aria-label="${name}"
+        aria-controls="course-panel" aria-selected="${s.collectionIndex === i}" tabindex="${s.collectionIndex === i ? 0 : -1}">
+        ${plate(name, ['red', 'gold', 'blue'][i])}
+      </button>`).join('')}
   </div>`
 }
 
-function menuKeys(s: Setup) {
-  const running = s.scene === 'levels' && s.inRunPicker
-  const action = s.scene === 'levels' ? '<span class="race-action">Race</span><span class="mode-action">Select</span>' : 'Select'
+// The background capture omits Blaster's sprite layer. Project the same
+// resting pennants as the race onto both sizes of the original track image.
+function blasterFlags() {
+  const spans = blasterSpans.map(({ left, right, row, west, east, base }) => {
+    const point = (t: number, drop = 0) => `${left + (right - left) * t},${cableRow(row, t) + drop}`
+    const n = flagColors.length
+    const cable = Array.from({length: n + 1}, (_, i) => point(i / n))
+    const flags = flagColors.map((color, i) =>
+      `<polygon fill="#${color.toString(16).padStart(6, '0')}"
+        points="${cable[i]} ${cable[i + 1]} ${point((i + .5) / n, 4.9)}"/>`).join('')
+    return `<path stroke="#fff8da" stroke-width=".65" d="M${west} ${base}L${left} ${row - stayHeight}M${east} ${base}L${right} ${row - stayHeight}"/>
+      <path class="pole" stroke="#fff8da" stroke-width="1.2" d="M${left} ${row}v-16M${right} ${row}v-16"/>
+      ${flags}<polyline fill="none" stroke="#281a22" stroke-width=".65" points="${cable.join(' ')}"/>`
+  })
+  const markers = blasterMarkers.map(({ x, row }) => `<g transform="translate(${x} ${row})">
+    <path fill="#1681fa" d="M0 -14l6 3-6 2Z"/>
+    <path class="pole" stroke="#fff8da" d="M0 0v-14"/>
+  </g>`)
+  return `<svg viewBox="0 0 256 192" aria-hidden="true">${spans.join('')}${markers.join('')}</svg>`
+}
+
+function mapArt(course: Course) {
+  const img = `<img src="${image(course)}" alt="">`
+  return course.id === 'snes-blaster' ? `<span class="blaster-map">${img}${blasterFlags()}</span>` : img
+}
+
+function details(course: Course) {
+  return `${plate(course.name, 'gold', course.laps)}${mapArt(course)}`
+}
+
+function choices(s: Setup) {
+  const {courses, columns} = s.collection
+  if (courses.length === 0) return '<p class="course-empty">No custom tracks yet</p>'
+  const current = courses[s.courseIndex]
+  return `<div class="course-grid" style="--columns:${columns}">
+      ${courses.map((course, i) => `
+        <button type="button" class="course" data-course="${course.id}" data-index="${i}"
+            tabindex="${i === s.courseIndex ? 0 : -1}" aria-current="${i === s.courseIndex}"
+            aria-label="${course.name}" aria-description="${course.laps} laps">
+          ${mapArt(course)}
+          <span class="course-name">${course.name}</span>
+        </button>`).join('')}
+    </div>
+    <button type="button" id="course-preview" data-preview tabindex="-1" aria-label="Race ${current.name}">
+      ${details(current)}
+    </button>`
+}
+
+function controls(s: Setup) {
   return `<div class="menu-keys">
-    <button type="button" data-confirm tabindex="-1"><kbd>Enter</kbd> ${action}</button>
-    ${running ? `<button ${option(s, 1)}>Game Mode</button>` : ''}
-    <button type="button" data-back tabindex="-1"><kbd>Esc</kbd> Back</button>
+    <span><kbd>A</kbd><kbd>D</kbd> Tabs</span>
+    ${s.collection.courses.length ? `<span><kbd>↑↓←→</kbd> Track</span>
+      <button type="button" data-confirm tabindex="-1"><kbd>Enter</kbd> Race</button>` : ''}
+    <button type="button" data-back><kbd>Esc</kbd> Back</button>
   </div>`
 }
 
 export function menuArt(s: Setup) {
-  let heading, content
-  switch (s.scene) {
-    case 'modes':
-      heading = 'Game Mode'
-      content = `<div class="mode-signs">
-        ${sign(s, 0, 'Original Game', 'red')}
-        ${sign(s, 1, 'Level Select', 'gold')}
-        ${sign(s, 2, 'Custom Tracks', 'blue')}
-      </div>`
-      break
-    case 'levels':
-      heading = 'Level Select'
-      content = picker(s)
-      break
-    case 'custom':
-      heading = 'Custom Tracks'
-      content = `<div class="menu-question">
-        <p>No custom tracks yet</p>
-        ${sign(s, 0, 'Back', 'gold')}
-      </div>`
-      break
-    case 'exitRun':
-      heading = 'End Run?'
-      content = `<div class="menu-question">
-        <p>Reset your truck and cash?<small>You'll keep your name and country.</small></p>
-        ${sign(s, 0, 'Cancel', 'gold')}
-        ${sign(s, 1, 'End Run', 'red')}
-      </div>`
-      break
-    default: throw new Error('Unknown menu')
-  }
-  return `<section class="garage-menu" aria-label="${heading}">
-    <div class="menu-header">${garageArt(heading)}</div>
-    <div class="menu-frame">${fittings}${content}${menuKeys(s)}</div>
+  return `<section class="garage-menu" aria-label="Level Select">
+    <div class="menu-header">${garageArt('Level Select')}</div>
+    <div class="menu-frame">
+      ${fittings}${tabBar(s)}
+      <div id="course-panel" class="panel-${s.collection.id}" role="tabpanel" aria-labelledby="tab-${s.collection.id}">
+        ${choices(s)}
+      </div>
+      ${controls(s)}
+    </div>
   </section>`
+}
+
+// Only replace the panel when changing tabs. Keep the animated crew and all
+// thumbnails mounted while using the arrows or moving the mouse.
+export function updateMenu(root: HTMLElement, s: Setup, focus: boolean) {
+  const panel = root.querySelector<HTMLElement>('#course-panel')!
+  const tab = root.querySelector<HTMLButtonElement>(`[data-platform="${s.collection.id}"]`)!
+  if (tab.ariaSelected !== 'true') {
+    const previous = root.querySelector<HTMLButtonElement>('[data-platform][aria-selected="true"]')!
+    previous.ariaSelected = 'false'
+    previous.tabIndex = -1
+    tab.ariaSelected = 'true'
+    tab.tabIndex = 0
+    panel.setAttribute('aria-labelledby', tab.id)
+    panel.className = 'panel-' + s.collection.id
+    panel.innerHTML = choices(s)
+    root.querySelector('.menu-keys')!.outerHTML = controls(s)
+  }
+  const selected = panel.querySelector<HTMLButtonElement>(`[data-index="${s.courseIndex}"]`)
+  if (selected && selected.ariaCurrent !== 'true') {
+    const previous = panel.querySelector<HTMLButtonElement>('[aria-current="true"]')!
+    previous.ariaCurrent = 'false'
+    previous.tabIndex = -1
+    selected.ariaCurrent = 'true'
+    selected.tabIndex = 0
+    const current = s.collection.courses[s.courseIndex]
+    const preview = panel.querySelector<HTMLButtonElement>('#course-preview')!
+    preview.ariaLabel = 'Race ' + current.name
+    preview.innerHTML = details(current)
+  }
+  if (focus || root.querySelector('[data-platform]:focus, [data-course]:focus')) {
+    const target = s.onTabs ? tab : selected
+    target?.focus({preventScroll:true})
+  }
 }

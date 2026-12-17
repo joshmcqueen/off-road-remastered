@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { keys, Setup } from '../src/setup.ts'
 import { createRace } from '../src/race.ts'
-import { originalCourses, customCourses } from '../src/courses.ts'
+import { nesCourses, snesCourses, customCourses } from '../src/courses.ts'
 import { shopOrder } from '../src/session.ts'
 
 function shop() {
@@ -37,14 +37,12 @@ test('attract cards advance, interactive screens wait, one action advances one c
   assert.equal(s.country, 0)
   s.advance(1000)
   s.advance(60000)
-  assert.equal(s.scene, 'modes')
-  assert.equal(s.menuIndex, 0)
+  assert.equal(s.scene, 'levels')
+  assert.equal(s.collection.id, 'nes')
+  assert.equal(s.courseIndex, 0)
   s.press('Enter')
-  assert.equal(s.scene, 'qualifying')
-  s.advance(4400)
-  assert.equal(s.scene, 'race1')
-  s.advance(4700)
   assert.equal(s.scene, 'grid')
+  assert.equal(s.session.course, nesCourses[0])
 })
 
 test('direct keys, backtracking and alternate country', () => {
@@ -59,9 +57,8 @@ test('direct keys, backtracking and alternate country', () => {
   s.press('ArrowDown')
   s.press('Enter')
   s.press('Enter')
-  s.press('Enter')
-  s.press('Enter')
-  for (const scene of ['qualifying','modes','country','shop','players']) {
+  assert.equal(s.scene, 'levels')
+  for (const scene of ['country','shop','players']) {
     s.press('Escape')
     assert.equal(s.scene, scene)
   }
@@ -70,40 +67,78 @@ test('direct keys, backtracking and alternate country', () => {
   assert.equal(s.country, 1)
 })
 
-function modes() {
+function levels() {
   const s = shop()
   for (const key of ['l', 'Enter', 'Enter', 'ArrowDown', 'Enter', 'Enter']) s.press(key)
-  assert.equal(s.scene, 'modes')
+  assert.equal(s.scene, 'levels')
   assert.equal(s.name, 'L')
   assert.equal(s.country, 1)
   return s
 }
 
-test('menu navigation, empty custom tracks and backtracking preserve the driver', () => {
-  const s = modes()
+test('every course starts its own grid and reopens on the active card', () => {
+  assert.equal(nesCourses.length, 8)
+  assert.equal(snesCourses.length, 16)
+  const s = levels()
+  for (const [tab, courses] of [nesCourses, snesCourses].entries()) {
+    assert.equal(s.selectCollection(tab), 'move')
+    assert.equal(s.collection.courses, courses)
+    assert.equal(s.selectCourse(courses.length), undefined)
+    for (const [index, course] of courses.entries()) {
+      assert.equal(s.selectCourse(index), 'confirm')
+      assert.equal(s.scene, 'grid')
+      assert.equal(s.session.course, course)
+      assert.equal(s.session.number, 1)
+      assert.equal(s.selectCourse(0), undefined)
+      s.press('l')
+      assert.equal(s.scene, 'levels')
+      assert.equal(s.collectionIndex, tab)
+      assert.equal(s.courseIndex, index)
+      assert.equal(s.onTabs, false)
+    }
+  }
+})
+
+test('arrow keys navigate rows, wrap through tabs and confirm the selected SNES track', () => {
+  const s = levels()
+  s.press('ArrowDown')
+  assert.equal(s.courseIndex, 2)
   s.press('ArrowUp')
-  assert.equal(s.menuIndex, 2)
-  s.press(' ')
-  s.advance(60000)
-  assert.equal(s.scene, 'custom')
+  s.press('ArrowUp')
+  assert.equal(s.onTabs, true)
+  s.press('ArrowLeft')
+  assert.equal(s.collection.id, 'custom')
+  s.press('ArrowLeft')
+  assert.equal(s.collection.id, 'snes')
+  s.press('ArrowDown')
+  assert.equal(s.onTabs, false)
+  s.press('ArrowLeft')
+  assert.equal(s.courseIndex, 15)
+  s.press('ArrowUp')
+  assert.equal(s.courseIndex, 11)
+  s.press('ArrowRight')
+  assert.equal(s.press(' '), 'confirm')
+  assert.equal(s.session.course, snesCourses[12])
+})
+
+test('tab shortcuts and empty custom tracks preserve the driver and cannot start an invalid grid', () => {
+  const s = levels()
+  assert.equal(s.selectCollection(-1), undefined)
+  assert.equal(s.selectCourse(1.5), undefined)
+  s.press('D')
+  assert.equal(s.collection.courses, snesCourses)
+  assert.equal(s.onTabs, false)
+  s.press('d')
+  assert.equal(s.collection.id, 'custom')
+  assert.equal(s.collection.courses, customCourses)
   assert.deepEqual(customCourses, [])
-  assert.equal(s.selectOption(1), undefined)
-  s.press('l')
-  assert.equal(s.scene, 'levels')
-  assert.equal(s.inRunPicker, false)
-  s.press('Escape')
-  assert.equal(s.scene, 'custom')
-  s.press('Enter')
-  assert.equal(s.scene, 'modes')
-  assert.equal(s.menuIndex, 2)
-  s.press('ArrowUp')
-  s.press('Enter')
+  assert.equal(s.selectCourse(0), undefined)
+  for (const key of ['Enter', ' ', 'ArrowDown', 'l']) s.press(key)
   s.advance(60000)
   assert.equal(s.scene, 'levels')
-  assert.equal(s.inRunPicker, false)
-  assert.equal(s.selectOption(1), undefined)
-  s.press('Escape')
-  assert.equal(s.menuIndex, 1)
+  assert.equal(s.session.gridId, 0)
+  s.press('a')
+  assert.equal(s.collection.courses, snesCourses)
   s.press('Escape')
   assert.equal(s.scene, 'country')
   s.press('Escape')
@@ -113,44 +148,56 @@ test('menu navigation, empty custom tracks and backtracking preserve the driver'
   assert.equal(s.country, 1)
 })
 
-test('browsing from a timed card restores its clock and a completed Original run ends at modes', () => {
-  for (const skip of [true, false]) {
-    const s = modes()
-    s.press('Enter')
-    s.advance(2300)
-    s.press('L')
-    assert.equal(s.holdingRace, true)
-    s.advance(50000)
-    s.press('Escape')
-    assert.equal(s.scene, 'qualifying')
-    assert.equal(s.remaining, 2100)
-    s.advance(2100)
+test('switching consoles keeps the matching preview or falls back to Fandango', () => {
+  const s = levels()
+  s.press('ArrowLeft')
+  const shared = nesCourses.at(-1)!
+  s.press('d')
+  const preview = s.collection.courses[s.courseIndex]
+  assert.equal(preview.platform, 'snes')
+  assert.equal(preview.name, shared.name)
+  assert.notEqual(preview.id, shared.id)
+  s.press('a')
+  assert.equal(s.collection.courses[s.courseIndex], shared)
+  s.press('d')
+  s.press('ArrowRight')
+  s.press('a')
+  assert.equal(s.collection.courses[s.courseIndex], nesCourses[0])
+})
+
+test('browsing during results restores each clock and payout before the shop', () => {
+  for (const timeout of [false, true]) {
+    const s = levels()
     s.press('Enter')
     const race = createRace(s.session)
-    race.order = [1,0,2,3]
+    race.order = timeout ? [] : [1,0,2,3]
     s.finishRace(race)
-    for (const scene of ['finish', 'podium', 'points', 'total']) {
+    const balance = s.session.cash
+    for (const scene of timeout ? ['timeout'] : ['finish', 'podium', 'points']) {
       assert.equal(s.scene, scene)
-      assert.equal(s.session.points, 100)
-      if (skip) s.press('Enter')
-      else s.advance(s.remaining)
+      const duration = s.remaining
+      s.advance(700)
+      s.press('L')
+      assert.equal(s.holdingRace, true)
+      s.advance(50000)
+      s.press('Escape')
+      assert.equal(s.scene, scene)
+      assert.equal(s.remaining, duration - 700)
+      s.advance(s.remaining)
     }
-    assert.equal(s.scene, 'modes')
-    assert.equal(s.session.points, 0)
-    assert.equal(s.session.cash, 0)
+    assert.equal(s.scene, 'upgrades')
+    assert.equal(s.session.cash, balance)
     assert.equal(s.country, 1)
     assert.equal(s.name, 'L')
   }
 })
 
-test('free play keeps purchases through picker cancellation, then commits one new race', () => {
-  const s = modes()
-  s.press('l')
+test('the shop keeps purchases through picker cancellation, then commits one new race', () => {
+  const s = levels()
   s.press(' ')
   assert.equal(s.scene, 'grid')
   const race = createRace(s.session)
-  assert.equal(race.course, originalCourses[0])
-  assert.equal(race.mode, 'free')
+  assert.equal(race.course, nesCourses[0])
   race.order = [0,1,2,3]
   s.finishRace(race)
   for (const scene of ['finish', 'podium', 'points']) {
@@ -163,47 +210,48 @@ test('free play keeps purchases through picker cancellation, then commits one ne
   s.selectUpgrade(shopOrder.length)
   assert.equal(s.scene, 'levels')
   assert.equal(s.holdingRace, false)
-  assert.equal(s.inRunPicker, true)
+  s.press('d')
   s.press('Escape')
   assert.equal(s.scene, 'upgrades')
   assert.equal(s.cursor, shopOrder.length)
   assert.equal(s.session.result, result)
   assert.equal(s.session.number, 1)
   s.press('Enter')
+  assert.equal(s.collection.id, 'nes')
+  s.press('d')
   s.press('Enter')
   assert.equal(s.scene, 'grid')
+  assert.equal(s.session.course, snesCourses[0])
   assert.equal(s.session.number, 2)
   assert.equal(s.session.cash, 70000)
   assert.equal(s.session.equipment.acceleration, 1)
   assert.equal(s.session.result, undefined)
 })
 
-test('ending the run requires explicit confirmation, cancel returns to the same race', () => {
-  const s = modes()
-  s.selectOption(1)
-  s.selectOption(0)
+test('escape resumes the same grid, changing consoles only replaces the live attempt', () => {
+  const s = levels()
+  s.selectCourse(1)
   s.session.cash = 10000
   s.session.nitros = 6
-  const session = s.session
+  const gridId = s.session.gridId
   s.press('l')
-  s.press('ArrowDown')
-  s.press('Enter')
-  assert.equal(s.scene, 'exitRun')
+  s.press('d')
   assert.equal(s.holdingRace, true)
-  s.press('Enter')
-  assert.equal(s.scene, 'levels')
   s.press('Escape')
   assert.equal(s.scene, 'grid')
-  assert.equal(s.session, session)
-  assert.equal(s.session.nitros, 6)
+  assert.equal(s.session.gridId, gridId)
+  assert.equal(s.session.course, nesCourses[1])
   s.press('l')
-  s.selectOption(1)
-  s.selectOption(1)
-  assert.equal(s.scene, 'modes')
+  assert.equal(s.collection.id, 'nes')
+  assert.equal(s.courseIndex, 1)
+  s.press('d')
+  s.selectCourse(1)
+  assert.equal(s.scene, 'grid')
   assert.equal(s.holdingRace, false)
-  assert.equal(s.session.mode, 'original')
-  assert.equal(s.session.cash, 0)
-  assert.equal(s.session.nitros, 25)
+  assert.equal(s.session.gridId, gridId + 1)
+  assert.equal(s.session.course, snesCourses[1])
+  assert.equal(s.session.cash, 10000)
+  assert.equal(s.session.nitros, 6)
   assert.equal(s.name, 'L')
   assert.equal(s.country, 1)
 })
