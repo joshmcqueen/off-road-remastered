@@ -1,4 +1,4 @@
-# Offroad Remastered 1.3 developer guide
+# Offroad Remastered 1.4 developer guide
 
 The first playable version is Git commit `fc0cde8`. Its [screenshot of Fandango](fandango.png) and the replay results below give you a comparison point when changing the game. See the [README](../README.md) for local setup.
 
@@ -23,7 +23,7 @@ The initial HTML shows Ivan’s portrait while [loading.ts](../src/loading.ts) l
 
 The local recording supplied framing, palette and timing references. The illustrations in [src/art](../src/art/) are redrawn layers. SVG, HTML and CSS supply lettering, flags, the controls and animation. The 4:3 composition remains centered. Extra width reveals more of the title and the garage wings. Neither the recording nor the reference screenshot is a runtime asset.
 
-The credits last 3.6 seconds and the title lasts 4.7 seconds. Player selection, name entry and country selection wait for input. The shop accepts one to four letters A–Z and converts typed letters to uppercase. Finishing a name replaces the alphabet for 1.2 seconds while the mechanics keep working. Locking a country shows its flag for one second, then opens Level Select. Confirming a course goes straight to the grid. Each fresh confirmation skips at most one timed card. Hidden tabs accrue no time.
+The credits last 3.6 seconds and the title lasts 4.7 seconds. Player selection, name entry and country selection wait for input. The shop accepts one to five letters A–Z and converts typed letters to uppercase. Finishing a name replaces the alphabet for 1.2 seconds while the mechanics keep working. Locking a country shows its flag for one second, then opens Level Select. Confirming a course goes straight to the grid. Each fresh confirmation skips at most one timed card. Hidden tabs accrue no time.
 
 Level Select opens on SNES Fandango. Its tabs list sixteen SNES courses, eight NES courses and an empty Custom collection, in that order. The first eight names appear in the same order on both consoles. Use the ID to identify a selection and the pair `(platform, index)` to load its data and [preview](../src/courseImage.ts). For example, NES Fandango is `fandango` at index 5 and SNES Fandango is `snes-fandango` at index 4. The course supplies the HUD name, lap count and music cue.
 

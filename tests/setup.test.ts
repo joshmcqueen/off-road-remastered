@@ -24,9 +24,9 @@ test('attract cards advance, interactive screens wait, one action advances one c
   s.press(' ')
   s.advance(60000)
   assert.equal(s.scene, 'shop')
-  for (const c of 'jOsh') s.press(c)
+  for (const c of 'jOsie') s.press(c)
   assert.equal(s.press('x'), 'error')
-  assert.equal(s.name, 'JOSH')
+  assert.equal(s.name, 'JOSIE')
   s.press('Enter')
   assert.equal(s.scene, 'trophies')
   s.advance(1200)
@@ -259,8 +259,8 @@ test('escape resumes the same grid, changing consoles only replaces the live att
   assert.equal(s.country, 1)
 })
 
-test('FINISH accepts one to four letters without padding', () => {
-  for (const name of ['j', 'jo', 'joS', 'joSh']) {
+test('FINISH accepts one to five letters without padding', () => {
+  for (const name of ['j', 'jo', 'joS', 'joSh', 'joSie']) {
     const s = shop()
     for (const c of name) s.press(c)
     assert.equal(s.press('Enter'), 'confirm')
@@ -301,6 +301,10 @@ test('grid navigation reaches letters, back arrow and FINISH', () => {
   s.press('ArrowRight')
   s.press('Enter')
   assert.equal(s.name, 'DABC')
+  assert.equal(keys[s.cursor], 'C')
+  s.press('ArrowRight')
+  s.press('Enter')
+  assert.equal(s.name, 'DABCD')
   assert.equal(keys[s.cursor], 'FINISH')
   s.press('Enter')
   assert.equal(s.scene, 'trophies')

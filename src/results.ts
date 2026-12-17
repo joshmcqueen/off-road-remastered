@@ -37,7 +37,7 @@ export function podiumArt(s: Setup) {
       <div class="plaque">${podiumFlag(n, s.country)}</div>
     </article>`
   })
-  return `<section class="ceremony" aria-label="Race ${s.session.number} results">${columns.join('')}</section>`
+  return `<section class="ceremony" data-letters="${s.name.length}" aria-label="Race ${s.session.number} results">${columns.join('')}</section>`
 }
 
 export function pointsArt(s: Setup) {

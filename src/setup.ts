@@ -32,7 +32,7 @@ export const collections = [
 ] as const
 
 export const countries = ['Italy', 'France', 'Japan', 'Canada', 'USA', 'Britain', 'Australia', 'Germany']
-export const maxNameLength = 4
+export const maxNameLength = 5
 export const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '←', 'FINISH']
 
 export function canFinishName(name: string) {

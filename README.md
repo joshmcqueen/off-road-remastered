@@ -1,10 +1,10 @@
-# Offroad Remastered 1.3
+# Offroad Remastered 1.4
 
 **[Play Offroad Remastered in your browser](https://offroad-remastered.joshmcqueen.chatgpt.site/)** · Use a keyboard and a browser with WebGL 2.
 
 Take the pink #1 trophy truck around 24 NES and SNES courses. Race three CPU drivers for four laps, spend your winnings at Ironman’s Speed Shop and pick your next track.
 
-Version 1.3 restores the missing bend on **Cuttoff Pass** in the race and both Level Select previews. It also makes the divider above the ridge on **SNES Huevos Grande** easier to see.
+Version 1.4 lets drivers enter **up to five letters**. Track limits now follow the painted barriers more closely, and trucks disappear behind foreground barriers as they pass.
 
 Press **I** or click **About** in the lower left for the story behind the game, including why the controls still feel a little janky. Press **I**, **Esc** or **Back to game** to return.
 
@@ -46,7 +46,7 @@ On the screen with Ivan’s portrait, press **Enter**, **Space** or click to sta
 
 1. Watch the credits and title, or press **Enter**, **Space** or click to skip one screen at a time. The credits are silent. The music starts on the title screen.
 2. Confirm **1 Player** with **Enter**, **Space** or a click. The other player counts are unavailable.
-3. Type **one to four letters** (A–Z) in the red bay and press **Enter** to finish. You can also click the letters or use the arrow keys and **Enter** to select them. **FINISH** becomes available after the first letter. **Backspace** or the on-screen back arrow deletes a letter.
+3. Type **one to five letters** (A–Z) in the red bay and press **Enter** to finish. You can also click the letters or use the arrow keys and **Enter** to select them. **FINISH** becomes available after the first letter. **Backspace** or the on-screen back arrow deletes a letter.
 4. Pick a country with the arrows and **Enter** or **Space**, or click its flag or name. **Esc** steps back through setup and keeps your edits.
 5. **Level Select** opens on SNES Fandango. Click a tab, hover over a track to preview it and click to race. On the keyboard, switch tabs with **A** or **D**, move between tracks with the **arrow keys** and press **Enter** or **Space** to start.
 6. Once the grid appears, hold **W**. The starter releases the trucks after 1.5 seconds. Follow the truck’s nose across the stripe. You start facing left on every course except SNES Cliffhanger, where you face right. Release the throttle to coast into tight turns.

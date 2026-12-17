@@ -59,6 +59,7 @@ body:is([data-scene="finish"],[data-scene="timeout"]) :is(aside,footer) { visibi
   margin-bottom: .25em;
   white-space: nowrap;
 }
+.ceremony[data-letters="5"] header > strong { font-size: .98em }
 .ceremony header > div { display: flex; justify-content: space-between; font-size: .85em }
 .ceremony header div span { color: white }
 .ceremony :is([data-driver="1"],[data-driver="3"]) header {

@@ -53,6 +53,7 @@
 }
 .hud-id {
   width: 7.5em;
+  min-width: max-content;
   padding-right: 1.5em;
   display: grid;
   justify-items: center;
