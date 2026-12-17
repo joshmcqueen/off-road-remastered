@@ -91,9 +91,61 @@ function ring(lines: typeof edges, offset: number) {
 // retaining walls behind the contact edges so that the tires meet the wall.
 export const limits = [ring(outer, 0), ring(inner, 0)]
 export const loops = [ring(outer, 6), ring(inner, 6)]
-export const walls: Wall[] = limits.flatMap(points => points.map(({ x, y }, i) => {
-  const next = points[(i + 1) % points.length]
-  return { x1: x, y1: y, x2: next.x, y2: next.y }
+
+// The four divider ends and two switchbacks each turn through 180° in
+// three corners. Moving the faces in by eight gives the centers of tangent
+// arcs. Six units separate the truck center and the red/white rail, leaving
+// a two-unit radius for the rail itself.
+const radius = 8
+const bends = [[4, 12], [2, 8, 11, 17]]
+const rings = [outer, inner]
+const inset = rings.map(lines => ring(lines, radius))
+const turns = bends.flatMap((tips, k) => tips.map(tip => {
+  const lines = rings[k]
+  const index = (i: number) => (tip + i + lines.length) % lines.length
+  const faces = [-2, -1, 0, 1].map(i => edges.indexOf(lines[index(i)]))
+  const centers = [-1, 0, 1].map(i => inset[k][index(i)])
+  const xs = centers.map(c => c.x)
+  const ys = centers.map(c => c.y)
+  const nose = limits[k][tip]
+  return {
+    faces, centers,
+    left: Math.min(...xs, nose.x) - radius, right: Math.max(...xs, nose.x) + radius,
+    top: Math.round(Math.min(...ys) - radius), bottom: Math.round(Math.max(...ys) + radius),
+  }
+}))
+
+// Sample the same arcs for the diagnostic line and the rail mesh. Group the
+// points by original wall so a bend doesn't become dozens of tiny stripes.
+function contours(offset: number) {
+  return rings.map((lines, k) => {
+    const corners = ring(lines, offset)
+    return corners.flatMap((point, i) => {
+      const prev = (i + lines.length - 1) % lines.length
+      if (!bends[k].some(tip => i === tip || prev === tip || (i + 1) % lines.length === tip))
+        return [{ ...point, edge: i }]
+      const a = lines[prev], b = lines[i], center = inset[k][i]
+      const arc = []
+      for (let j = 0; j <= 12; j++) {
+        const u = a.nx * (12 - j) + b.nx * j, v = a.ny * (12 - j) + b.ny * j
+        const scale = (radius - offset) / Math.hypot(u, v)
+        arc.push({ x: center.x + u * scale, y: center.y + v * scale, edge: j < 6 ? prev : i })
+      }
+      return arc
+    }).filter((p, i, path) => {
+      const q = path[(i + 1) % path.length]
+      return Math.hypot(p.x - q.x, p.y - q.y) > 1e-6
+    })
+  })
+}
+export const contactPaths = contours(0)
+export const rails = contours(6)
+
+// Keep wall IDs stable across the straight and curved parts of each face.
+export const walls = edges.map((): Wall[] => [])
+contactPaths.forEach((path, k) => path.forEach(({ x, y, edge }, i) => {
+  const next = path[(i + 1) % path.length]
+  walls[edge + (k ? outer.length : 0)].push({ x1: x, y1: y, x2: next.x, y2: next.y })
 }))
 
 // The paint and the simulation use the same start boxes and raked stripe.
@@ -137,8 +189,44 @@ function cell(x: number, y: number) {
   return occupancy[Math.floor(y) * 256 + Math.floor(x)]
 }
 
+// Closest point on the inset wall. Projecting back along its radius gives
+// a continuous slide normal, including at the joins with the straight faces.
+function turnAt(x: number, y: number, source: number) {
+  for (const turn of turns) {
+    if (x < turn.left || x > turn.right || y < turn.top || y >= turn.bottom + 1) continue
+    // An opposite wall can also be inside this box at the narrowest points.
+    if (source !== drive && !turn.faces.some(i => edges[i].source === bands[source])) continue
+    const { faces, centers } = turn
+    let best = -Infinity, wall = 0
+    for (const i of faces) {
+      const e = edges[i]
+      const gap = e.nx * x + e.ny * y - e.distance
+      if (gap > best) {
+        best = gap
+        wall = i
+      }
+    }
+    // In the wedge between adjacent face normals use the circular arc.
+    // Else the closest supporting line is the straight part of the rail.
+    for (let i = 0; i < centers.length; i++) {
+      const a = edges[faces[i]], b = edges[faces[i + 1]]
+      const u = x - centers[i].x, v = y - centers[i].y
+      const cross = a.nx * b.ny - a.ny * b.nx
+      if ((a.nx * v - a.ny * u) * cross < 0 || (u * b.ny - v * b.nx) * cross < 0) continue
+      const length = Math.hypot(u, v)
+      if (length > 0) return { wall, nx: u / length, ny: v / length, gap: length - radius }
+    }
+    const { nx, ny } = edges[wall]
+    // Ignore roundoff on exact diagonals and keep the mask's half-open rows.
+    const gap = ny === -1 ? best - 1e-9 : best + 1e-9
+    return { wall, nx, ny, gap }
+  }
+}
+
 export function isDrivable(x: number, y: number) {
-  return cell(x, y) === drive
+  const source = cell(x, y)
+  const turn = turnAt(x, y, source)
+  return turn ? turn.gap >= 0 : source === drive
 }
 
 // A contact can prefer its originating band at a junction. Diagnostics
@@ -147,8 +235,7 @@ export function nearestWall(x: number, y: number, source?: number) {
   let min = Infinity
   let gapSquared = Infinity
   let best = 0
-  for (let i = 0; i < walls.length; i++) {
-    const w = walls[i]
+  for (let i = 0; i < walls.length; i++) for (const w of walls[i]) {
     const dx = w.x2 - w.x1, dy = w.y2 - w.y1
     const t = clamp(((x - w.x1) * dx + (y - w.y1) * dy) / (dx * dx + dy * dy), 1)
     const distance = (x - w.x1 - t * dx) ** 2 + (y - w.y1 - t * dy) ** 2
@@ -165,7 +252,15 @@ export function nearestWall(x: number, y: number, source?: number) {
 const quantize = (v: number) => Math.round(v * 256) / 256
 function collide(x: number, y: number, tx: number, ty: number) {
   const source = cell(tx, ty)
-  if (source === drive) return null
+  const turn = turnAt(tx, ty, source)
+  if (turn) {
+    const { wall, nx, ny, gap } = turn
+    if (gap >= 0) return null
+    // Leave a single fixed-point step of clearance for rounding.
+    const px = quantize(tx + (1 / 256 - gap) * nx)
+    const py = quantize(ty + (1 / 256 - gap) * ny)
+    if (isDrivable(px, py)) return { x: px, y: py, nx, ny, wall }
+  } else if (source === drive) return null
   const { wall } = nearestWall(tx, ty, source)
   const { nx, ny } = edges[wall]
   // Slide along the face. At a staircase in the integer mask, nudge towards

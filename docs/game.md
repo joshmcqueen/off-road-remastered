@@ -12,8 +12,8 @@ The first playable version is Git commit `fc0cde8`. Its [screenshot of Fandango]
 | Change music or sound effects | [Score](../src/music.ts), [effects and mixer](../src/audio.ts) | Scene changes in [game.ts](../src/game.ts), [jukebox](../src/jukebox.ts), [music extraction](../scripts/music.mjs) |
 | Tune steering, speed, jumps or impacts | [physics.ts](../src/physics.ts) and [types.ts](../src/types.ts) | [Physics tests](../tests/physics.test.ts) and the three-circuit replay |
 | Move a wall or investigate a ramp | [track.ts](../src/track.ts) and [course.ts](../src/course.ts) | [Track tests](../tests/track.test.ts), the debug overlay (F) and [terrain paint](../src/terrainPaint.ts) |
-| Change the truck, dust, jets or shadow | [truck.ts](../src/truck.ts) | The nose points along local −X. The wheels, body and contact shadow update separately. |
-| Change framing, lighting or scenery | [renderer.ts](../src/renderer.ts), [stadium.ts](../src/stadium.ts), [infield.ts](../src/infield.ts) | [dirt.ts](../src/dirt.ts) paints tire wear, staging marks and the stripe. [trackside.ts](../src/trackside.ts) animates the starter and bag. |
+| Change the truck, suspension, jets or shadow | [truck.ts](../src/truck.ts), [suspension.ts](../src/suspension.ts) | The nose points along local −X. [dust.ts](../src/dust.ts) uses wheel positions and landing strength. |
+| Change framing, lighting or scenery | [renderer.ts](../src/renderer.ts), [stadium.ts](../src/stadium.ts), [infield.ts](../src/infield.ts) | [bankPaint.ts](../src/bankPaint.ts) paints the cut banks. The course name stays in the HUD. [pennants.ts](../src/pennants.ts) animates the four blue course markers. [trackside.ts](../src/trackside.ts) animates the starter and bag. |
 
 ## From credits to the starting flag
 
@@ -59,8 +59,9 @@ The modal player suspends the game context and freezes setup, inputs, animations
 Game X increases right, Y down and Z up. The map group receives Three.js coordinates `(x, z, y)`, scaled by `(1, √2, √2)`. The 45° orthographic camera projects vertical position as `y − z` before framing. Keep collision calculations in game XY.
 
 - **Simulation.** `world.sample()` uses a 32 × 19 height grid at eight-unit spacing, starting at Y 98. The last row supports interpolation. Terrain uses 18 rows with the high nibble for even columns. The interpolation phase uses absolute Y and preserves the original carry bits.
-- **Rendering.** `sampleHeight()` interpolates the grid continuously. `course.elevation()` clamps seams where adjacent rows belong to different decks. The mesh, truck and shadow use this surface. In flight, the truck uses absolute Z while its shadow follows the road.
-- **Walls.** Thirty finite collision bands wrap modulo 256. Flood fill from spawn retains 16,560 reachable integer cells. `limits` and `walls` describe the center boundary shown by pressing F. `loops` moves the visible walls six units outward to allow for truck width. `world.collide()` returns a corrected position and inward normal. Sliding and the corner fallback approximate the original push-out.
+- **Rendering.** `sampleHeight()` interpolates the grid continuously. `course.elevation()` clamps seams where adjacent rows belong to different decks. The mesh, truck and shadow use this surface. In flight the renderer measures clearance from absolute Z. A nitro jump on the back straight can put the truck behind the lap board. Above half the available headroom, `visibleLift()` progressively compresses the displayed height. The shadow follows the road and uses full simulated clearance.
+- **Walls.** Thirty finite collision bands wrap modulo 256. Flood fill from spawn retains 16,560 reachable integer cells. The four divider ends and two inside switchbacks use tangent arcs in place of the stepped edges, opening another 137 cells. The truck center follows an eight-unit radius. The rail sits six units behind it and follows a two-unit radius. These radii are handling choices for the remaster.
+- **Checking turns.** `limits` and `loops` hold the original control polygons. `contactPaths` (cyan with F) and `rails` sample the same arcs. At a curved contact, `world.collide()` projects the truck along the radial normal and rounds to the 1/256 grid, leaving the tangential motion intact. The [track tests](../tests/track.test.ts) probe both sides of each arc. The [driving tests](../tests/physics.test.ts) cover six approaches that previously caught a truck under throttle.
 
 For another course, inspect the extraction checks, band ordering in `outer` and `inner`, route points, seam clamps, painted line, props, camera framing and test gates. These are specific to Fandango. Selecting a new cartridge index alone leaves the first track's layout in place.
 
@@ -75,6 +76,14 @@ The left lanes have distinct profiles. After the three rocks, the eastbound ramp
 Use the terrain code as well as the height when positioning a feature. For example, the back straight stays level at Y 116, but the terrain changes from 8 to 1 at X 144 and to 3 at X 152. The scoop here marks a possible hop. The right-hand washboard follows alternating 1 and 3 cells that shift eight units left at Y 186. Three faint scuffs along the lower and right edges fall on flat type-8 ground in the reference layout.
 
 The [paint tests](../tests/terrainPaint.test.ts) check placement against the extracted track. To compare a jump with the artwork, take XY **before** the tick that switches `airborne` on. Speed, approach and the previous slope determine whether a given crossing launches the truck.
+
+## Motion on Fandango
+
+The SNES reference shows the lower-right marker already swinging when the clip starts. The pole bends and the fabric trails it, then both settle in about two seconds. The trigger distance is a tuning choice. Each truck can disturb a marker once when moving within 14 course units of its base. It must pass beyond 17 units to trigger it again. Speed, nitro and lateral distance set the impulse. The three hairpin mounts and the divider mount follow the rounded inner rail. The poles have no collision of their own.
+
+Each tire samples the road and the painted stone, hollow and washboard footprints. The chassis responds separately with springs for vertical movement, pitch and roll. Physics clears vertical speed on touchdown, so the renderer estimates landing strength from the last airborne velocity, the change in road height and peak clearance. The same strength controls dust. Slides throw more clay from the outside rear tire. Chips and puffs share a bounded pool per truck.
+
+For visual checks, follow a close pass at the diagonal divider and watch the pole return to rest after the pack clears. On the back straight, boost across the rocks and check that the roof stays below the scoreboard, the shadow stays on the dirt and the chassis rebounds after landing. The [pennant](../tests/pennants.test.ts), [suspension](../tests/suspension.test.ts) and [dust](../tests/dust.test.ts) tests cover these effects separately from the driving replay.
 
 ## Local cartridge reference
 

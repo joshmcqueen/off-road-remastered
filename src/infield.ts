@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { bankMap, bankUV } from './bankPaint.ts'
 import { loops, sampleHeight } from './track.ts'
 
 /** Cut banks and track furniture, always beyond the retaining walls. */
@@ -8,41 +9,34 @@ export function dressInfield(parent: THREE.Group) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const positions: number[] = [], colors: number[] = []
-  type V = [number, number, number]
+  const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = []
   const tint = new THREE.Color()
-  function triangle(a: V, b: V, c: V, color: number, brightness = 1) {
-    positions.push(...a, ...b, ...c)
-    tint.setHex(color).multiplyScalar(brightness)
-    for (let i = 0; i < 3; i++) colors.push(tint.r, tint.g, tint.b)
-  }
 
-  // The high lane drops to the low lane across two very narrow voids.
-  // Fill them with faceted terraces following the actual height grid.
+  // Shared normals soften the cut. Keep the top tied to the high lane,
+  // then let shallow gullies spread out towards the foot of the bank.
   function bank(left: number, right: number, y: number, depth: number, foot = 0) {
-    let above: V[] = []
-    const steps = Math.ceil((right - left) / 2.6)
+    const steps = Math.ceil((right - left) / 1.6)
     const levels = y === 159 ? 15 : 9
+    const grooves = Array.from({length: steps + 1}, () => random() - .5)
     for (let row = 0; row <= levels; row++) {
-      const points: V[] = []
       const t = row / levels
       for (let col = 0; col <= steps; col++) {
         const u = col / steps
-        const x0 = left + (right - left) * u + (col && col < steps ? (random() - .5) * 2 : 0)
+        const x0 = left + (right - left) * u
         const crest = sampleHeight(x0, y === 159 ? 154 : y) - 1.2
         const x = x0 + foot * Math.pow(u, 3) * t
-        const height = crest + (19 - crest) * t + (row ? random() * 1.4 : 0)
-        const z = y + .96 + depth * t + (row ? random() * 1.1 : 0)
-        const q: V = [x, height, z]
-        points.push(q)
+        const height = crest + (19 - crest) * t
+        const relief = grooves[col] + (random() - .5) * .4
+        const z = y + .96 + depth * t + relief * Math.sin(t * Math.PI)
+        const shade = Math.min(1, .32 + 3.6 * t, 1.95 - 1.5 * t) * (1 + .32 * relief)
+        positions.push(x, height, z)
+        uv.push(...bankUV(x, z, height))
+        colors.push(shade, shade, shade)
         if (col && row) {
-          const shade = Math.min(1, .48 + 3 * t, 1.7 - t)
-          const color = row % 4 === 0 ? 0x873b25 : 0x984826
-          triangle(above[col - 1], points[col - 1], q, color, shade * (.74 + .51 * random()))
-          triangle(above[col - 1], q, above[col], color, shade * (.74 + .51 * random()))
+          const i = positions.length / 3 - 1, above = i - steps - 1
+          indices.push(above - 1, i - 1, i, above - 1, i, above)
         }
       }
-      above = points
     }
   }
   bank(1, 98, 159, 7.4)
@@ -51,15 +45,17 @@ export function dressInfield(parent: THREE.Group) {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  const cliff = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+  const cliff = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: bankMap(random), vertexColors: true, side: THREE.DoubleSide }))
   cliff.receiveShadow = true
   parent.add(cliff)
   // Only span the center plateau. The ends of the hairpins sit one deck lower.
   const island = new THREE.Shape(loops[1].filter(p => p.x > 100 && p.x < 170)
     .map(({ x, y }) => new THREE.Vector2(x, y === 133 ? 128 : y)))
   const bed = new THREE.Mesh(new THREE.ShapeGeometry(island).rotateX(Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: 0x7d3923, side: THREE.DoubleSide }))
+    new THREE.MeshLambertMaterial({ color: 0x642716, side: THREE.DoubleSide }))
   bed.position.y = 37.5
   bed.receiveShadow = true
   parent.add(bed)
@@ -77,27 +73,20 @@ export function dressInfield(parent: THREE.Group) {
     parts.set(g, instances)
   }
   const steel = 0x363440, ink = 0x161421, gold = 0xffb426, cream = 0xffedd1
-  // Short guard posts sunk into the bank and darkened near the base.
-  for (const x of [4, 19, 34, 49, 64, 79, 177, 192, 207, 222]) {
+  // The arrow board is bolted to two timber piles on the left cut.
+  for (const x of [34, 49]) {
     const top = sampleHeight(x, 154) - 2
     const h = top - 20
     part(cube, x, 165.3, 20 + h / 2, 1.33, 1.5, h, 0x482c28)
     part(cube, x, 166.2, 20 + h / 2, .87, .32, h, 0x84513a)
     for (let z = top - 2; z > 24; z -= 7.8) part(cube, x, 166.5, z, .5, .28, .5, steel)
   }
-  // Compact turn indicators, facing the approaching driver on each switchback.
-  function signs(x: number, y: number, h: number, direction: number) {
-    part(cube, x, y, h, 19, .8, 5.6, ink)
-    part(cube, x, y + .44, h + 2.58, 19, .22, .27, 0xaa7b45)
-    for (let i = -1; i <= 1; i++) {
-      for (const sign of [-1, 1]) {
-        part(cube, x + i * 5, y + .56, h + sign * .94,
-          1.45, .3, 2.7, gold, 0, sign * direction * .68)
-      }
-    }
+  part(cube, 41.5, 167.1, 43, 19, .8, 5.6, ink)
+  part(cube, 41.5, 167.54, 45.58, 19, .22, .27, 0xaa7b45)
+  for (const x of [36.5, 41.5, 46.5]) {
+    for (const sign of [-1, 1]) part(cube, x, 167.66, 43 + sign * .94,
+      1.45, .3, 2.7, gold, 0, sign * .68)
   }
-  signs(41.5, 167.1, 43, 1)
-  signs(205, 167.1, 48.5, 1)
 
   function stack(x: number, y: number, h: number, count: number) {
     for (let i = 0; i < count; i++) {
@@ -131,11 +120,6 @@ export function dressInfield(parent: THREE.Group) {
   stack(121, 188, 37.5, 3)
   stack(119, 192, 37.5, 4)
   stack(117, 196, 37.5, 2)
-  for (const [x, y] of [[130, 169], [128, 175]]) {
-    part(cube, x, y, 44, .38, .43, 13, steel)
-    part(cube, x + 2.5, y, 49, 5, .26, 3.2, y === 169 ? 0xd03323 : gold)
-    part(cube, x + 1.9, y + .15, 49, 1, .16, 3.47, cream, 0, -.4)
-  }
 
   // Checkerboard platform behind the near wall. The marshal and moving
   // flag stand on this deck in trackside.ts.

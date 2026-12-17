@@ -19,13 +19,14 @@ export const divots = [
 // Y range, X at each end of the crest, signed X distance down to the foot.
 // The diagonal crests follow the stepped edges of the eight-unit slope cells.
 export const leftRise = [171, 206, 85, 68, -21] as const
+const gridRise = [211, 242, 167, 137, 40] as const
 export const banks = [
   [211, 242, 73, 96, -38],
   leftRise,
   [133, 159, 76, 69, 24],
   [133, 159, 212, 205, -25],
   [171, 206, 196, 184, 25],
-  [211, 242, 167, 137, 40],
+  gridRise,
 ] as const
 
 // The upper lane runs west. The low point sweeps diagonally across the road
@@ -58,9 +59,9 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
       const u = x + rx * Math.cos(a) * distance
       const v = y + ry * Math.sin(a) * distance
       const r = .2 + random() ** 3 * Math.min(1.04, rx * .23)
-      polygon('#511d1296', [[u - r, v], [u + r, v - r * .24],
+      polygon('#37120f9e', [[u - r, v], [u + r, v - r * .24],
         [u + r * 1.35, v + r * .5], [u, v + r * .78]])
-      polygon(i % 3 ? '#ce713edd' : '#f4a560cc', [
+      polygon(i % 3 ? '#b55832dd' : '#f1a668cc', [
         [u - r, v], [u - r * .4, v - r * .6], [u + r, v - r * .24], [u, v + r * .26],
       ])
     }
@@ -71,17 +72,17 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
     ctx.translate(x, y)
     ctx.scale(rx, ry)
     ctx.transform(1, jitter(.18), jitter(.21), 1, 0, 0)
-    const shadow = ctx.createRadialGradient(.12, .15, .52, .12, .15, 1.43)
-    shadow.addColorStop(0, '#310f0ec4')
-    shadow.addColorStop(.45, '#4618117a')
-    shadow.addColorStop(1, '#70280900')
+    const shadow = ctx.createRadialGradient(.18, .2, .6, .28, .27, 1.58)
+    shadow.addColorStop(0, '#270b0ceb')
+    shadow.addColorStop(.42, '#3b0f0fac')
+    shadow.addColorStop(1, '#59191000')
     ctx.fillStyle = shadow
     ctx.fillRect(-1.5, -1.5, 3.4, 3.4)
 
     // Two irregular rings form the buried edge and the sunlit, chipped cap.
     const base: Point[] = [], cap: Point[] = []
-    const facets = ['#70331e', '#562218', '#492019', '#632819', '#a6572f',
-      '#df8b46', '#f1a95c', '#cf783b', '#8d4427']
+    const facets = ['#64291c', '#4b1814', '#3f1412', '#571e17', '#8f4127',
+      '#ce753e', '#e9a162', '#b65f31', '#793321']
     const sides = facets.length
     for (let i = 0; i < sides; i++) {
       const angle = i * 2 * Math.PI / sides + jitter(.22)
@@ -98,8 +99,8 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
     }
     // A stronger glint keeps the small outcrops legible through the tire marks.
     const top = ctx.createLinearGradient(-.45, -.72, .1, .28)
-    top.addColorStop(0, rx < 4 ? '#ffbd73' : '#efaa64')
-    top.addColorStop(1, '#af562d')
+    top.addColorStop(0, rx < 4 ? '#fcb377' : '#e29354')
+    top.addColorStop(1, '#984627')
     polygon(top, cap)
     polygon('#ffc6758a', [cap[4], cap[5], cap[6], [-.35, -.44]])
     polygon('#74381f64', [cap[0], cap[1], cap[2], [-.16, -.08]])
@@ -118,10 +119,10 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
       edge.push([Math.cos(angle) * r, Math.sin(angle) * r])
     }
     const bowl = ctx.createLinearGradient(-.18, -.86, .18, .9)
-    bowl.addColorStop(0, '#361311')
-    bowl.addColorStop(.38, '#612213f2')
-    bowl.addColorStop(.8, '#be5524be')
-    bowl.addColorStop(1, '#e88a45b0')
+    bowl.addColorStop(0, '#280b0c')
+    bowl.addColorStop(.38, '#441412f2')
+    bowl.addColorStop(.8, '#ad4326be')
+    bowl.addColorStop(1, '#e98849da')
     polygon(bowl, edge)
     // Interrupted slivers of sunlit clay along the near rim and broken
     // pockets of shadow under the far rim.
@@ -151,9 +152,9 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
     // Light the west-facing descent and shade the opposing bank. The
     // narrow shadow at their meeting point carries all the way to the walls.
     const { left, right, gradient } = profileGradient([
-      [-14, '#ffae5000'], [-10, '#ffbc5c86'], [-9.5, '#63221189'], [-4, '#69221862'],
-      [-1, '#421309b0'], [0, '#310f0de3'], [1, '#6725149a'], [4, '#e57d335e'],
-      [8.5, '#ffb65c96'], [9, '#61210e89'], [12, '#86301600'],
+      [-14, '#ffae5000'], [-10, '#f7a85d65'], [-9, '#63221189'], [-4, '#5717147a'],
+      [-1, '#390d0cc9'], [0, '#27090de3'], [1, '#5418119a'], [4, '#d6783e6b'],
+      [8.5, '#ffb96a9e'], [10, '#61210e45'], [14, '#86301600'],
     ])
     ctx.fillStyle = gradient
     ctx.fillRect(left, 0, right - left, length)
@@ -183,7 +184,7 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
       const next = .48 * Math.sin(phase + y * .38) + jitter(.18)
       ctx.save()
       ctx.transform(1, 0, next - offset, 1, offset, y)
-      ctx.globalAlpha = .84 + .15 * Math.sin(phase + y * .83)
+      ctx.globalAlpha = .92 + .075 * Math.sin(phase + y * .83)
       ctx.fillStyle = gradient
       ctx.fillRect(left, 0, right - left, 1)
       ctx.restore()
@@ -196,20 +197,26 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
     }
   }
 
-  for (const [y, end, startX, endX, run] of banks) {
+  for (const bank of banks) {
+    const [y, end, startX, endX, run] = bank
     ctx.save()
     const width = Math.abs(run), length = end - y
     ctx.transform(Math.sign(run), 0, (endX - startX) / length, 1, startX, y)
+    // The dry, pale crown extends onto the bank. Roll it gradually into
+    // deep red clay at the foot. The broad climb to the starting grid
+    // stays light farther down so it's readable even with trucks on the lip.
     ridge(length, [
-      [-5, '#f1974100'], [-1.5, '#ffb65152'], [0, '#ffd07694'], [.85, '#7f331fa0'],
-      [2, '#4a190e7a'], [width * .55, '#71301440'], [width - 2, '#5c23145e'], [width + 3, '#67261200'],
+      [-9, '#e9935500'], [-3, '#ef9e5c59'], [0, '#ffd08ab8'], [1.4, '#e5955180'],
+      [width * .24, bank === gridRise ? '#e6995ec4' : '#d47c4591'],
+      [width * .55, bank === gridRise ? '#d17d4a94' : '#b4522e38'],
+      [width * .88, '#5317108c'], [width, '#41101087'], [width + 7, '#56151100'],
     ])
     // Cut tire furrows lengthwise into the slope, wearing away parts of the lip.
     for (let i = 0; i < length * 3; i++) {
       const acrossLip = i % 4 === 0
       const x = acrossLip ? -4 + jitter(2) : random() * width, v = random() * length
       const d = acrossLip ? 9 + jitter(4) - x : random() * (width - x), drift = jitter(1.3)
-      polygon(i % 3 ? '#60261542' : '#ffb34e52', [
+      polygon(i % 3 ? '#58211632' : '#ffbf763d', [
         [x, v], [x + d, v + drift], [x + d * .35, v + drift * .35 + random() * .9],
       ])
     }
@@ -222,8 +229,8 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
     const { x, y, shear } = washboard
     ctx.transform(1, 0, shear, 1, x + offset - 15 * shear, y - 15)
     ridge(35, [
-      [-4, '#d3622200'], [-1.6, '#f7a45572'], [-.3, '#ffc16cb0'], [.4, '#bd5a2a86'],
-      [1.2, '#501910ca'], [2, '#45170dc3'], [4, '#64230b00'],
+      [-4, '#d3622200'], [-1.8, '#e5864380'], [-.3, '#ffc47bcc'], [.4, '#a5432286'],
+      [1.2, '#461312ca'], [2.1, '#310d0bc5'], [4, '#53120d00'],
     ])
     ctx.restore()
   }

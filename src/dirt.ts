@@ -44,7 +44,7 @@ export function dirtMap(loops: Point[][]) {
   }
   ctx.scale(texels, texels)
   ctx.translate(8, -80)
-  ctx.fillStyle = '#a34427'
+  ctx.fillStyle = '#86331f'
   ctx.fillRect(-8, 80, width, height)
   const stroke = (path: Path2D, color: string, w: number) => {
     ctx.strokeStyle = color
@@ -53,21 +53,24 @@ export function dirtMap(loops: Point[][]) {
   }
   ctx.lineJoin = 'round'
   const centerline = groove(0, 0, random)
-  // Dry clay shows through where the racing line has been swept clean.
-  for (let w = 34; w > 2; w -= 2) stroke(centerline, 'rgba(247,155,87,.044)', w)
+  // A narrow band of drier clay shows through the red topsoil. Break up
+  // individual wheel marks where other trucks have crossed them.
+  for (let w = 32; w > 2; w -= 2) stroke(centerline, 'rgba(226,123,72,.036)', w)
   for (let i = 0; i < 28; i++) {
     const path = groove((random() - .5) * 20, 9, random)
-    stroke(path, i % 3 ? '#71311e14' : '#ffbf741a', random() * 1.25 + .12)
+    stroke(path, i % 3 ? '#5e221c11' : '#eeae700f', random() * 1.25 + .12)
   }
   const tireTracks: Path2D[] = []
   for (let i = 0; i < 7; i++) {
     const dx = (random() - .5) * 15
     for (const offset of [-3.6, 3.6]) {
       const path = groove(dx + offset, 3, random)
-      stroke(path, '#712a1710', 1.7)
+      ctx.setLineDash([18 + dx, 7, 4, 12 - offset, 31, 15])
+      stroke(path, '#59211910', 1.7)
       tireTracks.push(path)
     }
   }
+  ctx.setLineDash([])
   // Packed shoulders, aggregate, and contact darkening at each wall.
   for (const loop of loops) {
     const path = new Path2D()
@@ -78,8 +81,8 @@ export function dirtMap(loops: Point[][]) {
   }
   for (let i = 0; i < 28000; i++) {
     const x = random() * 266, y = 87 + random() * 165
-    const size = (.1 + random() ** 5 * .67)
-    ctx.fillStyle = random() > .54 ? '#ffce8a68' : '#57231862'
+    const size = .1 + random() ** 5 * .78
+    ctx.fillStyle = random() > .64 ? '#f7b37768' : '#3e131071'
     ctx.fillRect(x, y, size, size * .64)
   }
 
@@ -87,9 +90,9 @@ export function dirtMap(loops: Point[][]) {
 
   // Let worn treads run over the ridges and loose dirt around each rock.
   for (const path of tireTracks) {
-    stroke(path, '#68291912', .86)
+    stroke(path, '#4e17140a', .86)
     ctx.setLineDash([.24, .45])
-    stroke(path, '#5020172b', .84)
+    stroke(path, '#43161219', .84)
     ctx.setLineDash([])
   }
 
@@ -128,8 +131,11 @@ export function dirtMap(loops: Point[][]) {
   const data = pixels.data
   for (let y = 0, p = 0; y < canvas.height; y++) {
     for (let x = 0; x < canvas.width; x++, p += 4) {
-      const n = 25 * noise(x / 69, y / 51) + 24 * noise(x / 21, y / 15)
-        + 27 * noise(x / 5, y / 4) + 50 * (random() - .5)
+      // Dark, churned patches have coarse grains. The lighter packed
+      // sections are smoother, especially across the broad ramp faces.
+      const clay = noise(x / 69, y / 51)
+      const grain = 30 * noise(x / 5, y / 4) + 48 * (random() - .5)
+      const n = 35 * clay + 25 * noise(x / 21, y / 15) + grain * (1 - clay)
       data[p] += n
       data[p + 1] += n * .82
       data[p + 2] += n * .5

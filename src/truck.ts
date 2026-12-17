@@ -2,13 +2,15 @@ import * as THREE from 'three'
 import { assembly } from './assembly.ts'
 import { direction } from './physics.ts'
 import { elevation } from './course.ts'
+import { dustCloud } from './dust.ts'
+import { axle, createSuspension, terrainRelief, tread, visibleLift } from './suspension.ts'
 import type { State } from './types.ts'
 
 const { PI, sin, cos } = Math
 const { clamp, lerp } = THREE.MathUtils
 const sun = 0xffbc24, white = 0xfffbef, tire = 0x171522, black = 0x100f1e
 const alloy = 0xacaeba, glass = 0x14253d
-const axle = 3.97, tread = 3.16, radius = 1.67
+const radius = 1.67
 
 // Angled, hand-lettered roof decals stay legible at miniature scale.
 const liveries = [
@@ -138,7 +140,7 @@ function contactShadow(scene: THREE.Group) {
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, 128, 128)
   })
-  const geometry = new THREE.PlaneGeometry(18.6, 11.9, 10, 8).rotateX(-PI / 2)
+  const geometry = new THREE.PlaneGeometry(17.8, 11.4, 10, 8).rotateX(-PI / 2)
   const base = geometry.getAttribute('position').clone()
   const vertices = geometry.getAttribute('position')
   const material = new THREE.MeshBasicMaterial({
@@ -150,91 +152,16 @@ function contactShadow(scene: THREE.Group) {
   shadow.renderOrder = -1
   scene.add(shadow)
   return (s: State, yaw: number, air: number) => {
-    const c = cos(yaw), h = sin(yaw)
+    const rise = clamp(air / 9, 0, 1)
+    const spread = 1 + .22 * rise
+    const c = cos(yaw) * spread, h = sin(yaw) * spread
     for (let i = 0; i < vertices.count; ++i) {
       const x = s.x + base.getX(i) * c + base.getZ(i) * h
       const y = s.y - base.getX(i) * h + base.getZ(i) * c
       vertices.setXYZ(i, x, elevation(x, y) + 0.14, y)
     }
     vertices.needsUpdate = true
-    material.opacity = clamp(0.86 - air * 0.058, 0.38, 0.86)
-  }
-}
-
-// A bounded pool of screen-facing puffs. All quads share one draw call.
-function dustCloud(scene: THREE.Group) {
-  const map = texture(ctx => {
-    const gradient = ctx.createRadialGradient(64, 64, 2, 64, 64, 63)
-    gradient.addColorStop(0, '#fff')
-    gradient.addColorStop(0.5, '#ffffffbe')
-    gradient.addColorStop(1, '#ffffff00')
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, 0, 128, 128)
-  })
-  const pool = Array.from({length: 56}, () => ({
-    x: 0, y: 0, z: 0, dx: 0, dy: 0, life: 0, size: 0, brightness: 0,
-  }))
-  let next = 0, credit = 0
-  const geo = new THREE.BufferGeometry()
-  const vertices = new THREE.BufferAttribute(new Float32Array(pool.length * 12), 3).setUsage(THREE.DynamicDrawUsage)
-  const colors = new THREE.BufferAttribute(new Float32Array(pool.length * 16), 4).setUsage(THREE.DynamicDrawUsage)
-  const indices: number[] = [], uv: number[] = []
-  for (let i = 0; i < pool.length; ++i) {
-    const n = i * 4
-    indices.push(n, n + 1, n + 2, n, n + 2, n + 3)
-    uv.push(0, 0, 1, 0, 1, 1, 0, 1)
-  }
-  geo.setIndex(indices)
-  geo.setAttribute('position', vertices)
-  geo.setAttribute('color', colors)
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  const material = new THREE.MeshBasicMaterial({map, vertexColors: true, transparent: true, depthWrite: false})
-  const mesh = new THREE.Mesh(geo, material)
-  mesh.frustumCulled = false
-  mesh.renderOrder = 2
-  scene.add(mesh)
-  return (s: State, dt: number, yaw: number, landed: boolean, reset: boolean) => {
-    if (reset) {
-      for (const puff of pool) puff.life = 0
-      next = credit = 0
-    }
-    if (!s.airborne && s.speed >= 16) credit += dt * Math.min(72, s.speed * (s.drifting ? 1.15 : 0.55))
-    if (landed) credit += 12
-    while (credit >= 1) {
-      credit--
-      const puff = pool[next]
-      const side = next % 2 ? 1 : -1
-      next = (next + 1) % pool.length
-      const dist = landed ? Math.random() * 10 - 5 : axle + 1.05
-      const c = cos(yaw), h = sin(yaw)
-      puff.x = s.x + c * dist + h * tread * side
-      puff.y = s.y - h * dist + c * tread * side
-      puff.z = elevation(puff.x, puff.y) + 0.57
-      const spread = (landed ? 20 : 7) * side
-      puff.dx = c * 9 + h * spread + Math.random() * 10 - 5
-      puff.dy = -h * 9 + c * spread + Math.random() * 10 - 5
-      puff.life = 1
-      puff.size = 1.1 + Math.random() * 1.45
-      puff.brightness = 0.6 + Math.random() * 0.4
-    }
-    let count = 0
-    for (const p of pool) {
-      p.life -= dt * 2.3
-      if (p.life <= 0) continue
-      p.x += p.dx * dt
-      p.y += p.dy * dt
-      p.z += dt * 5.8
-      const r = (1.9 - p.life * 1.3) * p.size
-      const b = p.brightness
-      for (let i = 0; i < 4; ++i) {
-        const u = i === 1 || i === 2 ? r : -r
-        const v = i < 2 ? -r * 0.5 : r * 0.5
-        vertices.setXYZ(count, p.x + u, p.z + v, p.y - v)
-        colors.setXYZW(count++, b, b * 0.53, b * 0.22, p.life * 0.67)
-      }
-    }
-    geo.setDrawRange(0, count / 4 * 6)
-    vertices.needsUpdate = colors.needsUpdate = true
+    material.opacity = lerp(.9, .4, rise)
   }
 }
 
@@ -289,12 +216,13 @@ export function createTruck(scene: THREE.Group, index = 0) {
   scene.add(shell)
   const shadow = contactShadow(scene)
   const dust = dustCloud(scene)
-  let lastTick = -1, lastX = 0, lastY = 0, lastYaw = 0, lastCount = 25, wasAir = false
-  let turn = 0, spin = 0, compression = 0, pitch = 0, bank = 0, boostTime = 0
-  function update(s: State, dt: number) {
+  const suspension = createSuspension()
+  const travel = [0, 0, 0, 0]
+  let lastTick = -1, lastX = 0, lastY = 0, lastYaw = 0
+  let turn = 0, spin = 0, pitch = 0, bank = 0
+  function update(s: State, dt: number, flightCeiling: number) {
     if (dt === 0 && s.tick === lastTick) return
     const reset = s.tick < lastTick || lastTick < 0
-    const landed = wasAir && !s.airborne && !reset
     const yaw = headingAngle(s.facing)
     const c = cos(yaw), h = sin(yaw)
     const ground = elevation(s.x, s.y)
@@ -302,15 +230,11 @@ export function createTruck(scene: THREE.Group, index = 0) {
     // cannot kick the truck upward in the middle of a jump.
     const air = s.airborne ? Math.max(0, s.z - ground) : 0
     const heightAt = (x: number, z: number) => elevation(s.x + x * c + z * h, s.y - x * h + z * c)
-    if (reset) {
-      turn = spin = compression = boostTime = 0
-      lastYaw = yaw
-    }
-    if (landed) compression = 0.55
-    if (!reset && s.nitros < lastCount) boostTime = 0.42
+    if (reset) turn = spin = 0
     if (lastTick !== s.tick && !reset) {
-      const rate = Math.sin(yaw - lastYaw) / Math.max(1, s.tick - lastTick)
-      turn = lerp(turn, clamp(rate * 7, -0.39, 0.39), 0.42)
+      const ticks = s.tick - lastTick
+      const rate = Math.sin(yaw - lastYaw) / ticks
+      turn = lerp(turn, clamp(rate * 7, -0.39, 0.39), 1 - .58 ** ticks)
       spin += Math.hypot(s.x - lastX, s.y - lastY) / radius
     }
     const settle = reset ? 1 : 1 - Math.exp(-dt * 26)
@@ -319,28 +243,30 @@ export function createTruck(scene: THREE.Group, index = 0) {
     pitch = lerp(pitch, s.airborne ? clamp(-s.vz * 0.21, -0.38, 0.32) : clamp(slope, -0.48, 0.48), settle)
     bank = lerp(bank, s.airborne ? 0 : clamp(roll, -0.31, 0.31), settle)
     shell.rotation.set(bank, yaw, pitch, 'YZX')
-    shell.position.set(s.x, ground + air + 0.08, s.y)
-    body.position.y = -compression
-    body.rotation.x = turn * Math.min(1, s.speed / 55) * 0.28
-    body.rotation.z = -0.11 * boostTime
-    compression *= Math.exp(-dt * 12)
-    boostTime = Math.max(0, boostTime - dt)
-    flames.visible = boostTime > 0 || s.boost > 0 || s.speed > 72
-    if (flames.visible) flames.scale.x = 1 + 0.18 * sin(s.tick * 2.3)
-    for (const w of wheels) {
+    const lift = visibleLift(air, s.y - ground - flightCeiling)
+    shell.position.set(s.x, ground + lift + 0.08, s.y)
+    const response = reset ? 1 : 1 - Math.exp(-dt * 60)
+    for (const [i, w] of wheels.entries()) {
       const {x, z} = w.position
-      const difference = heightAt(x, z) - ground - x * sin(pitch) + z * sin(bank)
-      const travel = s.airborne ? -0.33 : clamp(difference, -0.37, 0.47)
-      w.position.y = lerp(w.position.y, radius + travel, settle)
+      const u = s.x + x * c + z * h, v = s.y - x * h + z * c
+      const difference = elevation(u, v) - ground - x * sin(pitch) + z * sin(bank)
+      // Let each tire hang only as far as its own clearance allows.
+      const offset = s.airborne ? clamp(difference - air, -.62, .68)
+        : clamp(difference + .65 * terrainRelief(u, v), -.56, .68)
+      travel[i] = s.airborne ? 0 : offset
+      w.position.y = lerp(w.position.y, radius + offset, response)
       w.rotation.set(0, x < 0 ? turn : 0, spin, 'YXZ')
     }
+    const ride = suspension(s, dt, ground, turn, travel)
+    body.position.y = ride.height
+    body.rotation.set(ride.roll, 0, ride.pitch)
+    flames.visible = ride.boosting || s.boost > 0 || s.speed > 72
+    if (flames.visible) flames.scale.x = 1 + 0.18 * sin(s.tick * 2.3)
     shadow(s, yaw, air)
-    dust(s, dt, yaw, landed, reset)
+    dust(s, dt, yaw, ride.impact, reset)
     lastX = s.x
     lastY = s.y
     lastYaw = yaw
-    lastCount = s.nitros
-    wasAir = s.airborne
     lastTick = s.tick
   }
   return {update}

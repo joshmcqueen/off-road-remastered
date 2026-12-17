@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { track } from '../src/data.ts'
-import { isDrivable, limits, loops, route, sampleHeight, walls, world } from '../src/track.ts'
+import { contactPaths, isDrivable, limits, loops, nearestWall, rails, route, sampleHeight, walls, world } from '../src/track.ts'
 
 test('Fandango grid, packed slope nibbles, and byte-carry interpolation', () => {
   assert.equal(track.heights.length, 19 * 32)
@@ -37,8 +37,8 @@ test('contact mask preserves wrapped diagonals, stepped edges and both narrow pa
   assert.deepEqual(spans(103), [36, 249])
   assert.deepEqual(spans(104), [35, 248])
   assert.deepEqual(spans(105), [35, 248])
-  assert.deepEqual(spans(163), [113, 119, 150, 161])
-  assert.deepEqual(spans(211), [18, 38, 222, 229])
+  assert.deepEqual(spans(163), [109, 119, 150, 161])
+  assert.deepEqual(spans(211), [18, 39, 221, 229])
   assert.deepEqual(spans(235), [14, 223])
   assert.deepEqual(spans(236), [])
 })
@@ -64,8 +64,33 @@ test('every boundary cell resolves contacts inside the course on the fixed-point
       }
     }
   }
-  assert.equal(reachable, 16560)
+  assert.equal(reachable, 16560 + 137) // Original mask plus the six rounded turns.
   assert.equal(contacted.size, walls.length)
+})
+
+test('the four hairpins and both switchbacks let a truck slide along the cyan limit', () => {
+  for (const [k, path] of contactPaths.entries()) {
+    const tips = k === 0 ? [4, 12] : [2, 8, 11, 17]
+    for (const tip of tips) {
+      const nose = limits[k][tip]
+      assert.ok(isDrivable(nose.x, nose.y))
+      assert.ok(path.filter(p => p.edge === tip).length > 2)
+    }
+    for (const [i, p] of path.entries()) {
+      const rail = rails[k][i]
+      const nx = (p.x - rail.x) / 6, ny = (p.y - rail.y) / 6
+      // On an arc the offset is radial. Unrounded miters are farther apart.
+      if (Math.abs(Math.hypot(nx, ny) - 1) > 1e-7) continue
+      assert.ok(nearestWall(p.x, p.y).distance < 1e-6)
+      assert.ok(isDrivable(p.x + nx * .01, p.y + ny * .01))
+      assert.ok(!isDrivable(p.x - nx * .01, p.y - ny * .01))
+      const hit = world.collide(p.x + nx * .125, p.y + ny * .125,
+        p.x - nx * .2 - ny * .4, p.y - ny * .2 + nx * .4)
+      assert.ok(hit && isDrivable(hit.x, hit.y))
+      assert.ok(hit.nx * nx + hit.ny * ny > .99)
+      assert.ok((hit.y - p.y) * nx - (hit.x - p.x) * ny > .35)
+    }
+  }
 })
 
 test('visible retaining walls run parallel to the two contact rings', () => {

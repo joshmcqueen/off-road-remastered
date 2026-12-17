@@ -3,7 +3,8 @@ import { createCourse, elevation } from './course.ts'
 import { createTruck } from './truck.ts'
 import { createStadium } from './stadium.ts'
 import { createMarshal, createMoneyBag } from './trackside.ts'
-import { limits, startingGrid } from './track.ts'
+import { createPennants } from './pennants.ts'
+import { contactPaths, startingGrid } from './track.ts'
 import type { Race } from './race.ts'
 import type { State } from './types.ts'
 
@@ -14,7 +15,7 @@ function createOverlay(parent: THREE.Group) {
     color, transparent: true, depthTest: false, depthWrite: false
   })
   const outline = material(0x4affee)
-  for (const polygon of limits) {
+  for (const polygon of contactPaths) {
     const points: THREE.Vector3[] = []
     polygon.forEach(({ x, y }, i) => {
       const end = polygon[(i + 1) % polygon.length]
@@ -69,6 +70,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const camera = new THREE.OrthographicCamera(-150, 150, 110, -110, 1, 1200)
   createCourse(map)
   createStadium(map)
+  const pennants = createPennants(map)
   const marshal = createMarshal(map)
   const bag = createMoneyBag(map)
   const trucks = startingGrid.map((_, i) => {
@@ -77,6 +79,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     return {group, ...createTruck(group, i)}
   })
   const diagnostics = createOverlay(map)
+  let flightCeiling: number
 
   function resize() {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight)
@@ -91,7 +94,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     camera.right = viewW / 2
     camera.top = viewH / 2
     camera.bottom = -viewH / 2
-    const center = (125 - viewH * 0.025) * Math.SQRT2
+    const centerY = 125 - viewH * .025
+    const center = centerY * Math.SQRT2
+    // In projected course units (y - z), reserve the HUD's 4.4 em and
+    // the silhouette above the wheelbase, including pitch during a jump.
+    flightCeiling = centerY - viewH / 2 + 4.4 * Math.min(.02, .0152 * aspect) * viewH + 11
     camera.position.set(128, 440, center + 440)
     camera.lookAt(128, 0, center)
     camera.updateProjectionMatrix()
@@ -102,9 +109,10 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     // The solo replay fixture supplies only the original player's State.
     const racing = 'trucks' in s
     const field = racing ? s.trucks : [s]
+    pennants(field, dt)
     trucks.forEach(({group, update}, i) => {
       group.visible = i < field.length
-      if (group.visible) update(field[i], dt)
+      if (group.visible) update(field[i], dt, flightCeiling)
     })
     marshal(racing ? s.ticks - s.grid : 0, racing)
     bag(racing ? s.ticks : 0, racing && s.bag)

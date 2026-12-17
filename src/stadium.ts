@@ -46,11 +46,24 @@ export function createStadium(parent: THREE.Group): void {
     }
   }
 
+  // Keep the crowd in cool shade, leaving the field, lights and rails distinct.
+  const shaded = new Map<number, number>()
+  function standColor(color: number) {
+    if (!shaded.has(color)) {
+      const c = new THREE.Color(color)
+      const gray = .21 * c.r + .72 * c.g + .07 * c.b
+      c.lerp(new THREE.Color(gray, gray, gray), .2).multiplyScalar(.55)
+      shaded.set(color, c.getHex())
+    }
+    return shaded.get(color)!
+  }
+
   // Each bank faces inwards. u is along a bench and r is distance up the rake.
   function stands(x: number, y: number, side: number, rear: boolean,
                   h: number, bays: number, rows: number) {
     function part(u: number, r: number, z: number, w: number, d: number, height: number,
                   color: number, batch = scenery) {
+      if (r > 0) color = standColor(color)
       if (side) box(x + side * r, y + u, z, d, w, height, color, batch)
       else box(x + u, y + (rear ? -r : r), z, w, d, height, color, batch)
     }

@@ -168,6 +168,23 @@ test('the truck can steer out of the first corner after driving straight into th
   assert.ok(Math.hypot(s.x - corner.x, s.y - corner.y) > 10)
 })
 
+test('stock throttle keeps moving past the inside shoulders and divider ends', () => {
+  // Approaches that previously pinned the truck for 7–37 consecutive ticks.
+  for (const [x, y, heading, steer, ticks] of [
+    [224, 202, 64, 0, 24], [111, 167, 152, 0, 24], [159, 164, 56, 0, 24],
+    [211, 193, 96, 22, 55], [54, 148, 0, 46, 55], [110.25, 167.6875, 155, 0, 42],
+  ]) {
+    const s = createState({ ...world, spawn: { x, y, heading } })
+    s.speed = 55
+    for (let i = 0; i < ticks; i++) {
+      const prevX = s.x, prevY = s.y
+      step(s, { ...gas, right: i < steer }, world)
+      assert.ok(isDrivable(s.x, s.y))
+      assert.ok(Math.hypot(s.x - prevX, s.y - prevY) > .1, `stuck from (${x}, ${y}) at tick ${i}`)
+    }
+  }
+})
+
 test('the same inputs produce identical full state at 30, 60, 120 and 144 Hz', () => {
   function replay(hz: number) {
     const clock = new FixedClock()
