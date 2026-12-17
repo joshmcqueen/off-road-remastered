@@ -1,0 +1,116 @@
+.country-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+
+.country-grid {
+  width: min(100vw, 133.333vh);
+  aspect-ratio: 4 / 3;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: 14% 1fr 14%;
+  grid-template-rows: 80%;
+  justify-items: center;
+  align-content: center;
+}
+
+.country-grid > div:not(.country-list) {
+  width: 100%;
+  margin-left: 34%;
+}
+.country-grid > div:last-child { margin-left: -34% }
+.car-badge {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  grid-template-rows: 1fr 1fr;
+  height: 25%;
+}
+
+.country-list {
+  width: 100%;
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
+}
+.country-list button {
+  background: none;
+  display: grid;
+  grid-template-columns: 1fr 12cqw 1fr;
+  gap: 3cqw;
+  padding: 0;
+  align-items: center;
+  border: 0;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 1;
+}
+.country-list button:disabled { pointer-events: none }
+.country-list button:enabled:hover { filter: brightness(1.15) }
+.country-grid .country-flag {
+  display: block;
+  width: 11.7cqw;
+  justify-self: center;
+}
+.country-grid .country-type {
+  --face: linear-gradient(#ffb1a4 9%, #ff6851 22%, #ec392b 50%, #cb191a 51%, #ff4730 90%);
+  --edge: #77181b;
+  position: relative;
+  width: max-content;
+  color: var(--edge);
+  font: 400 3.5cqw/1.08 'Russo One', sans-serif;
+  letter-spacing: .055em;
+  white-space: nowrap;
+  text-shadow: 0 .045em var(--edge), 0 .09em var(--edge), 0 .13em var(--edge);
+  transform: skewX(-8deg) scaleX(1.18);
+}
+.country-type::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  background: var(--face);
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: .015em #fff3;
+}
+.country-list .country-type:first-child {
+  justify-self: end;
+  transform-origin: right;
+}
+.country-list .country-type:last-child {
+  justify-self: start;
+  transform-origin: left;
+}
+.car-badge .country-type {
+  --face: linear-gradient(#b7ffb2 10%, #46ff7a 24%, #13ce60 50%, #039946 51%, #10df61 85%);
+  --edge: #015528;
+}
+.country-list [aria-pressed=true] .country-type:first-child {
+  --face: linear-gradient(white 10%, #fff9bf 50%, #ffde5e 51%, #ffa21d 85%);
+  --edge: #ac480e;
+}
+.country-cursor {
+  position: absolute;
+  right: calc(100% + .24em);
+  width: 1.23em;
+  top: .05em;
+  transform-origin: center;
+  animation: country-point .52s ease-in-out infinite alternate;
+}
+.car-badge [aria-label]:not([aria-label=Leland]) {
+  animation: country-lock .4s ease-out;
+}
+@keyframes country-point {
+  from { transform: skewX(8deg) scaleX(.9) }
+  to { transform: translateX(-.16em) skewX(8deg) scaleX(.9) }
+}
+@keyframes country-lock {
+  0% { transform: scale(1.5) rotate(-7deg); filter: brightness(2.5) }
+  65% { transform: scale(.94) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .country-cursor, .car-badge [aria-label]:not([aria-label=Leland]) { animation: none }
+}

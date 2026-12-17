@@ -6,18 +6,36 @@ The first playable version is Git commit `fc0cde8`. Its [gameplay screenshot](fa
 
 | Goal | Start here | Also check |
 | --- | --- | --- |
-| Change a key or update the HUD | [index.html](../src/index.html), [style.css](../src/style.css), [main.ts](../src/main.ts) | [controls.ts](../src/controls.ts) and the browser test's DOM selectors |
+| Change a card or setup input | [setup.ts](../src/setup.ts), [opening.ts](../src/opening.ts) | The art modules and matching CSS for [credits](../src/credits.ts), [title](../src/title.ts), [players and Race 1](../src/cards.ts), [shop](../src/shop.ts), [country](../src/country.ts) and [qualifying](../src/qualify.ts) |
+| Change a driving key or update the HUD | [game.ts](../src/game.ts), [index.html](../src/index.html), [hud.ts](../src/hud.ts) | [controls.ts](../src/controls.ts), [style.css](../src/style.css), [hud.css](../src/hud.css) and the browser test's DOM selectors |
+| Tune the race | [race.ts](../src/race.ts), [cpu.ts](../src/cpu.ts), [contacts.ts](../src/contacts.ts), [laps.ts](../src/laps.ts) | [Race tests](../tests/race.test.ts), [contacts](../tests/contacts.test.ts) and [CPU recovery](../tests/cpu.test.ts) |
+| Edit music or sound effects | [audio.ts](../src/audio.ts) | Scene changes and player events in [game.ts](../src/game.ts) |
 | Tune steering, speed, jumps or impacts | [physics.ts](../src/physics.ts) and [types.ts](../src/types.ts) | [Physics tests](../tests/physics.test.ts) and the three-circuit replay |
 | Move a wall or investigate a ramp | [track.ts](../src/track.ts) and [course.ts](../src/course.ts) | [Track tests](../tests/track.test.ts), the debug overlay (F) and [terrain paint](../src/terrainPaint.ts) |
 | Change the truck, dust, jets or shadow | [truck.ts](../src/truck.ts) | The nose points along local −X. The wheels, body and contact shadow update separately. |
-| Change framing, lighting or scenery | [renderer.ts](../src/renderer.ts), [stadium.ts](../src/stadium.ts), [infield.ts](../src/infield.ts) | [dirt.ts](../src/dirt.ts) paints tire wear, staging marks and the stripe. Those markings have no collision behavior. |
+| Change framing, lighting or scenery | [renderer.ts](../src/renderer.ts), [stadium.ts](../src/stadium.ts), [infield.ts](../src/infield.ts) | [dirt.ts](../src/dirt.ts) paints tire wear, staging marks and the stripe. [trackside.ts](../src/trackside.ts) animates the starter and bag. |
+
+## From credits to the starting flag
+
+The local recording supplied framing, palette and timing references. The illustrations in [src/art](../src/art/) are redrawn layers. SVG, HTML and CSS supply lettering, flags, the controls and animation. The 4:3 composition remains centered. Extra width reveals more of the title and the garage wings. The browser fetches the artwork and prepares the stadium while the opening plays. Neither the recording nor the reference screenshot is a runtime asset.
+
+The credits last 3.6 seconds and the title lasts 4.7 seconds. Player selection, name entry and country selection wait for input. The shop requires four letters A–Z and converts typed letters to uppercase. Finishing a name replaces the alphabet for 1.2 seconds while the mechanics keep working. Locking a country shows its flag for one second. Qualifying and Race 1 last 4.4 and 4.7 seconds. Each fresh confirmation skips at most one timed card. Hidden tabs accrue no time.
+
+`GameAudio` creates its Web Audio mixer on a user gesture. It renders original arrangements into stereo buffers using pulse and triangle voices, filtered noise and a synthesized drum kit. Repeated menu screens share a loop. Fanfares and the grid drum roll play once. The launch cue and race loop follow the grid release. Player speed, throttle, slip and flight control the motor and tire sounds. Mute changes the master gain. Hiding the game or pausing suspends the audio clock.
 
 ## From key press to frame
 
-1. `main.ts` builds its accepted key list from `kbd[data-code]`. Removing a keycap can disable its control. For a new driving input, check both `Controls.change()` and `Controls.read()`. Space taps queue across paints and `State.nitroHeld` enforces one use per press. Blur, visibility changes, pause and reset clear inputs.
-2. `FixedClock.advance()` accepts **milliseconds**, caps stalls at 250 ms and runs zero or more 60 Hz ticks per paint. Each tick reads input once. `createState()` starts the truck at `(140, 220, 42)` facing left with 25 nitros.
+1. `main.ts` starts the game. `game.ts` routes setup keys by character and driving keys by physical code. It builds the driving list from `kbd[data-code]`. For a new driving input, check both `Controls.change()` and `Controls.read()`. Space taps queue across paints and `State.nitroHeld` enforces one use per press. Blur, visibility changes, pause and reset clear inputs.
+2. `FixedClock.advance()` accepts **milliseconds**, caps stalls at 250 ms and runs zero or more 60 Hz ticks per paint. Each tick reads input once. All four trucks face left with 25 nitros. Each samples its own ground height. The player starts at `(140, 220, 42)`. The other three XY positions are `(157, 220)`, `(135, 233)` and `(152, 233)`. The first 90 ticks move only the starter. The clock and trucks start together on release. A fresh throttle press on the grid carries into the race. Nitro requires a fresh press after release.
 3. `step(state, input, world)` mutates state in order. It samples ground and updates flight, steers, updates speed and boost, moves, resolves contact, restores the previous facing at four or more units above ground, then increments the tick. The stored ground can therefore describe the position just before the move.
-4. Rendering receives **seconds**, capped at 0.1. While paused, redraws use zero. At rest, the simulation keeps ticking but the scene stops repainting after effects settle for 0.75 seconds. Continuous scenery animation needs a change to the redraw condition in `main.ts`.
+4. Rendering receives **seconds**, capped at 0.1. It updates the whole field even when the player stops. Paused redraws use zero. The HUD uses [raceTime.ts](../src/raceTime.ts) to format completed ticks as `M:SS.00`. At 60 Hz the clock advances from `0:59.98` to `1:00.00` on tick 3,600. Reset replaces the race while the setup object retains the driver name and country.
+
+## Racing on Fandango
+
+- Each CPU projects its position onto a line through the 12 course zones with additional hairpin and chute points. The drivers have different look-ahead distances, preferred lanes, cornering thresholds and back-straight boost points. They steer around traffic and choose a clear direction when pinned. All four inputs are chosen before movement and passed to the same stock `step()`. The rival strategy and contact response are hand-tuned approximations.
+- Pairwise contacts run in stable grid order. Rounded footprints use facing for width and travel for closing speed. The solver transfers speed once, then revisits overlaps against the wall mask. Five units of vertical clearance let a jumping truck pass over another. Contacts have a separate sound mask so `hits` still counts only wall touches.
+- Starting at lap 1, each truck must cross all 12 zones in order and in the correct direction, starting at the bottom-left bend. The final gate uses the raked stripe shared with the dirt painter. The recorded solo drive reaches this stripe at ticks 1,197, 2,340 and 3,482. The independent replay checks below still use their original finish gate at X 115.
+- At race tick 600 a bag appears at `(18, 220)`. The first truck within seven course units and at most four above ground earns the pickup. The recording shows the bag but does not establish its value. This version awards $10,000 once per race. Reset clears the cash and restarts the timer.
 
 ## Handling worth preserving
 
@@ -79,4 +97,6 @@ The [circuit test](../tests/circuits.test.ts) checks 13 directional crossings in
 
 If the replay diverges, compare position, facing, travel, speed, slope, airborne state and hits at the first differing tick. Reproduce that transition in a small test. The original recording was generated offline by trying six-tick key combinations against the simulation. If an intentional handling change needs a new recording, preserve ordinary controls, continuous movement and all 39 crossings.
 
-[Browser QA](../scripts/browser.mjs) uses installed Chrome against the Vite dev server. It checks direct and Vite filesystem ROM requests for HTTP 404, expects same-origin assets, and reads `.meter i`, `output` and the debug panel’s `pre` text. It controls animation frame timing during replay and checks the displayed positions against the same TypeScript simulation. This detects integration errors. The independent physics expectations live in the Node tests. Review the screenshots in `artifacts/` manually for clipping or visual changes.
+[Browser QA](../scripts/browser.mjs) uses installed Chrome against the Vite dev server. It checks direct and Vite filesystem ROM and movie requests for HTTP 404 and expects same-origin assets. It tests keyboard and pointer setup, the four-truck grid, timing, HUD counters, pickup, pause, reset and jumps. Inspect the paired 4:3 and 16:9 captures in `artifacts/` for clipping and visual changes.
+
+For the final solo replay, Playwright intercepts only the entry module and calls `start(true)`. This fixture uses the normal keyboard, clock, player rendering and diagnostics while stepping one truck directly. The browser compares displayed positions against the stock simulation at all 119 input changes. The independent physics expectations live in the Node tests.

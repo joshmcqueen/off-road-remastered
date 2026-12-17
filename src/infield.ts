@@ -137,7 +137,8 @@ export function dressInfield(parent: THREE.Group) {
     part(cube, x + 1.9, y + .15, 49, 1, .16, 3.47, cream, 0, -.4)
   }
 
-  // Starter's stand and a checkered flag behind the near wall.
+  // Checkerboard platform behind the near wall. The marshal and moving
+  // flag stand on this deck in trackside.ts.
   part(cube, 115, 246, 27, 11, 3.7, 14, 0x29222c)
   part(cube, 115, 246, 34, 12, 4.2, 1, steel)
   part(cube, 115, 248.2, 34, 12, .32, .45, gold)
@@ -147,11 +148,9 @@ export function dressInfield(parent: THREE.Group) {
   }
   part(cube, 115, 248, 37.45, 9.8, .55, .49, 0xc0b7a5)
   for (let i = 0; i < 5; i++) part(cube, 115, 248.2, 31.8 - i * 2.15, 6.2, .6, .6, 0x696371)
-  part(cube, 111, 244, 32.3, .68, .7, 23.6, steel)
-  part(cube, 111, 244, 44.4, .85, .85, .85, gold)
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
-    part(cube, 111.7 + i * 1.35, 244 + .35 * Math.sin(i), 43.3 - j * 1.35,
-      1.38, .45, 1.37, (i + j) % 2 ? ink : cream)
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) {
+    part(cube, 115 + (i - 4) * 1.3, 246 + (j - 1) * 1.3, 34.55,
+      1.3, 1.3, .1, (i + j) % 2 ? ink : cream)
   }
 
   const material = new THREE.MeshLambertMaterial()

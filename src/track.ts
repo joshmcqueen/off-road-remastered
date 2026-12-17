@@ -96,6 +96,15 @@ export const walls: Wall[] = limits.flatMap(points => points.map(({ x, y }, i) =
   return { x1: x, y1: y, x2: next.x, y2: next.y }
 }))
 
+// The paint and the simulation use the same start boxes and raked stripe.
+const spawn = { x: track.spawn[0], y: track.spawn[1], heading: track.spawn[2] }
+export const startingGrid = [
+  { x: spawn.x, y: spawn.y }, { x: 157, y: 220 },
+  { x: 135, y: 233 }, { x: 152, y: 233 },
+]
+export const stripe = { x: 119, y: 227, rake: -0.4 }
+export const moneyBag = { x: 18, y: 220, tick: 600, amount: 10_000 }
+
 // Representative points in the 12 directional zones at $FD19, in race order.
 export const route = [
   [140, 220], [24, 215], [62, 188], [105, 171], [71, 145], [25, 136],
@@ -114,7 +123,6 @@ for (let y = 0; y < 256; y++) {
   }
 }
 
-const spawn = { x: track.spawn[0], y: track.spawn[1], heading: track.spawn[2] }
 const drive = -2
 const queue = [spawn.x + spawn.y * 256]
 while (queue.length) {

@@ -1,8 +1,6 @@
 # Fandango Remastered
 
-Drive the pink #1 trophy truck around Fandango, the opening track of *Ivan “Ironman” Stewart’s Super Off Road*. This solo, untimed recreation uses TypeScript, Three.js and Vite. The elevated camera keeps the whole stadium in view as you drift through hairpins, jump the dirt banks and spend your 25 nitros.
-
-![The pink truck on Fandango’s starting grid, with the full dirt circuit and striped retaining walls in view](docs/fandango.png)
+Take the pink #1 trophy truck from Ironman’s Speed Shop to the starting grid at Fandango, the first course of *Ivan “Ironman” Stewart’s Super Off Road*. Race three CPU drivers through the hairpins and over the dirt banks. You can keep running laps for as long as you like.
 
 ## Run locally
 
@@ -24,32 +22,41 @@ You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the U
 
 3. Run `npm run dev` and open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.1:5173/).
 
-The truck starts facing left. Hold **W** across the checkered stripe, then steer **right** as you approach the bottom-left hairpin. Release the throttle to coast into tight turns.
+## From the title to the grid
 
-## Controls
+1. Watch the opening credits and title, or press **Enter**, **Space** or click to skip one screen at a time. The first key press or click enables browser audio.
+2. Confirm **1 Player** with **Enter**, **Space** or a click. The other player counts are unavailable.
+3. Type **exactly four letters** (A–Z) in the red bay and press **Enter** to finish. You can also click the letters or use the arrow keys and **Enter** to select them. **Backspace** or the on-screen back arrow deletes a letter. **FINISH** lights up when all four slots are filled.
+4. Pick a country with the arrows and **Enter** or **Space**, or click its flag or name. **Esc** steps back through setup and keeps your edits. The qualifying and Race 1 cards advance automatically.
+5. Once the grid appears, hold **W**. The starter releases the trucks after 1.5 seconds. Drive left across the checkered stripe, then steer **right** as you approach the bottom-left hairpin. Release the throttle to coast into tight turns.
+
+The scoreboard shows each truck’s lap above its remaining nitros, from pink to yellow, purple and silver. The clock shows minutes, seconds and hundredths (`M:SS.00`). Complete the circuit in order and cross the stripe again to advance to lap 2. Look for a cash bag at the lower-left turn ten seconds into the race. The first truck to pick it up earns $10,000. This version covers driver setup and continuous racing on Fandango. There are no purchases or career progression.
+
+## Driving controls
 
 | Key | Action |
 | --- | --- |
 | W or ↑ | Accelerate |
 | A / D or ← / → | Steer relative to the truck’s nose |
 | Space | Use one nitro per press. Tap again to stack boosts. |
-| R | Reset to the grid with 25 nitros |
-| Esc | Pause or resume |
+| R | Restart all four trucks with 25 nitros each. Keep your name and flag. |
+| Esc | Pause or resume the entire race |
 | F | Toggle physics and collision diagnostics |
+| M or speaker icon | Toggle sound. During name entry, M types a letter and the icon still works. |
 
-Losing focus clears held keys. In diagnostics, the cyan outlines show how far the truck’s **center** can travel. The visible walls sit six course units farther out to allow for its width.
+Losing focus clears held keys. Hiding the tab freezes the opening, race and sound. Press Space again after launch to boost if you held it on the grid. In diagnostics, the cyan outlines show how far your truck’s **center** can travel. The visible walls sit six course units farther out to allow for its width.
 
 ## Build and test
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Checks controls, fixed-step motion, steering, boosts, jumps and collisions. Replays three consecutive circuits through 13 checkpoints each. |
-| `npm run test:browser` | Drives the game in Chrome using Playwright and saves screenshots to `artifacts/`. Start the dev server first and set `GAME_URL` if it uses a different loopback port. |
+| `npm test` | Checks setup, driving, grid timing, CPU recovery, contacts, lap scoring and the cash pickup. Replays three consecutive solo circuits through 13 checkpoints each. |
+| `npm run test:browser` | Drives the opening, race and solo regression in installed Chrome via Playwright. Saves 4:3 and 16:9 captures in `artifacts/`. Start the dev server first and set `GAME_URL` to its loopback URL if the port differs from 5173. |
 | `npm run build` | Type-checks the project and builds into `dist/`. |
 | `npm run preview` | Serves the production build locally. |
 | `npm run extract` | Validates the cartridge header, mapper, size and SHA-256, then writes the course and truck tables to `src/generated/tables.json`. |
 
-Development, build and test commands run extraction automatically. Only the local Node script reads the cartridge. Vite serves the game from `src/` and blocks ROM requests.
+Development, build and test commands run extraction automatically. Only the local Node script reads the cartridge. Vite serves the game from `src/` and blocks ROM and MOV requests. The reference recording and screenshot are optional local materials. The browser uses the redrawn assets in `src/art/` and synthesizes the soundtrack with Web Audio.
 
 ## Driving physics
 

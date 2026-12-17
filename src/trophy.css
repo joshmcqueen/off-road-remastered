@@ -1,0 +1,26 @@
+.shop-trophy {
+  position: absolute;
+  inset: 23% 0 0;
+  pointer-events: none;
+  background: url('./art/trophy.webp') calc(var(--trophy-index) * 100% / 3) bottom / 400% 100% no-repeat;
+  filter: drop-shadow(.12em .18em .04em #18070370);
+}
+
+/* Stagger the highlight reflecting from each cup's rim. */
+.shop-trophy::after {
+  content: '';
+  position: absolute;
+  left: 72%;
+  top: 43%;
+  width: 23%;
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0, 56% 41%, 100% 50%, 56% 59%, 50% 100%, 44% 59%, 0 50%, 44% 41%);
+  background: #fffee5;
+  opacity: 0;
+  animation: trophy-glint 3.8s calc(var(--trophy-index) * .18s) infinite;
+}
+
+@keyframes trophy-glint {
+  0%, 14%, 100% { transform: translate(-50%, -50%) scale(0); opacity: 0 }
+  7% { transform: translate(-50%, -50%) scale(1); opacity: 1 }
+}

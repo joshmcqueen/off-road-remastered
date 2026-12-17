@@ -9,25 +9,9 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main>
+  <main id="play">
     <canvas aria-label="Fandango dirt stadium. Drive the pink truck, facing left on the starting grid." aria-describedby="controls"></canvas>
-    <header>
-      <div class="course plate">
-        <div class="stage"><span>Stage</span>01</div>
-        <h1>Fandango</h1>
-        <div class="checks" aria-hidden="true"></div>
-      </div>
-      <div class="nitro plate">
-        <svg class="bottle" viewBox="0 0 40 54" aria-hidden="true">
-          <g transform="rotate(18 20 27)" fill="currentColor">
-            <path d="M12 1h16v5H12zm4 7h8v3h-8zM8 19q0-6 7-6h10q7 0 7 6v28q0 5-5 5H13q-5 0-5-5z"/>
-            <path fill="#18182a" d="M23 18 12 34h7l-2 12 11-17h-7z"/>
-          </g>
-        </svg>
-        <div class="gauge"><span>Nitro</span><div class="meter" aria-hidden="true"></div></div>
-        <output aria-label="Nitros remaining">25</output>
-      </div>
-    </header>
+    <header id="hud"></header>
     <footer id="controls" aria-label="Driving controls">
       <div><kbd data-code="KeyW">W</kbd><kbd data-code="ArrowUp">↑</kbd> Drive</div>
       <div><kbd data-code="KeyA">A</kbd><kbd data-code="KeyD">D</kbd><span class="or">/</span><kbd data-code="ArrowLeft">←</kbd><kbd data-code="ArrowRight">→</kbd> Steer</div>
@@ -40,8 +24,18 @@
       <div><strong>Paused</strong><span><kbd>Esc</kbd> Resume</span></div>
     </div>
     <aside hidden><b>Physics &nbsp;/&nbsp; 60 Hz</b><pre></pre><span>+ &nbsp;Truck center &nbsp;·&nbsp; Wall limits</span></aside>
-    <p id="error" role="alert" hidden></p>
   </main>
+  <section id="scene" aria-label="Race setup" aria-live="polite"></section>
+  <button type="button" id="mute" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
+    <svg viewBox="0 0 28 24" aria-hidden="true">
+      <path d="M2 8H7L14 2V22L7 16H2Z" fill="currentColor"/>
+      <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <path class="sound" d="M18 7Q23 12 18 17M22 3Q31 12 22 21"/>
+        <path class="silent" d="M18 8L25 16M25 8L18 16"/>
+      </g>
+    </svg>
+  </button>
+  <p id="error" role="alert" hidden></p>
   <script type="module" src="/main.ts"></script>
 </body>
 </html>

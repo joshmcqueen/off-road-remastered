@@ -1,0 +1,178 @@
+.speed-shop {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: min(100vh, 75vw);
+  overflow: hidden;
+  background: #000;
+  font: min(3.6vh, 2.7vw)/1 'Russo One', sans-serif;
+  text-align: center;
+}
+.shop-garage {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 29.5%;
+  pointer-events: none;
+}
+.shop-bays {
+  position: absolute;
+  inset: 33% 0 5%;
+  margin: auto;
+  width: min(116vh, 87vw);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1%;
+}
+.shop-bay { position: relative; --paint: #ed2113; --flash: #ff6743; --shade: #780817 }
+.shop-bay:nth-child(2) { --paint: #ffce08; --flash: #ffef60; --shade: #bc6101 }
+.shop-bay:nth-child(3) { --paint: #0959dc; --flash: #3e9cff; --shade: #051785 }
+.shop-bay:nth-child(4) { --paint: #00b942; --flash: #47ec79; --shade: #00572c }
+
+/* The enamelled counter overlaps the top of the matching trophy bay. */
+.shop-cash {
+  position: relative;
+  z-index: 1;
+  height: 16.5%;
+  padding-top: .09em;
+  clip-path: polygon(6% 0,94% 0,100% 16%,100% 84%,94% 100%,6% 100%,0 84%,0 16%);
+  background:
+    linear-gradient(115deg, #fff1 24%, transparent 24% 27%, #fff1 27% 30%, transparent 30%),
+    linear-gradient(var(--flash), var(--paint) 45%, var(--shade));
+  box-shadow: inset 0 .07em #ffffffbd, inset .11em 0 #fff4, inset -.13em -.12em #1404197a;
+}
+.shop-cash > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .9em;
+  letter-spacing: .1em;
+  color: #060816;
+  text-shadow: 0 .05em #fffb;
+  transform: scaleX(1.22);
+}
+.shop-cash > div:first-child::before, .shop-cash > div:first-child::after {
+  content: '';
+  width: .8em;
+  height: .45em;
+  margin: 0 .34em;
+  background: repeating-linear-gradient(0deg, #0008 0 20%, #fff4 20% 35%, transparent 35% 44%);
+}
+.shop-cash > span {
+  display: block;
+  margin: 0 5%;
+  padding-right: .22em;
+  text-align: right;
+  font-size: .93em;
+  line-height: 1.1;
+  color: #fff3cf;
+  text-shadow: 0 0 .23em #ff980070;
+  background: linear-gradient(#14121c, #05040b 55%);
+  box-shadow: 0 -.06em #0008, 0 .06em #fff7;
+}
+.shop-lives {
+  display: flex;
+  justify-content: space-evenly;
+  margin-top: .06em;
+}
+.shop-lives svg { width: 20% }
+.shop-podium {
+  position: absolute;
+  inset: 13% 5% 0;
+  background:
+    linear-gradient(#1100257a, transparent 18%),
+    repeating-conic-gradient(from 5deg at 65% 47%, #fff1 0deg 11deg, transparent 11deg 24deg),
+    radial-gradient(ellipse, var(--flash), var(--paint) 60%, var(--shade));
+  box-shadow: inset .1em 0 #fff3, inset -.1em 0 #0004;
+}
+.shop-podium::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#04042d40 29%, transparent 32%) 0 0 / .19em .19em;
+  mask-image: linear-gradient(#000,transparent 38%,transparent 60%,#000);
+}
+.shop-entry {
+  position: absolute;
+  inset: 19.5% 0 4%;
+  color: #ff684f;
+}
+.shop-keys {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  grid-template-rows: repeat(8,1fr) .6fr 1.3fr;
+  margin: auto;
+  width: 72%;
+  height: 78%;
+}
+.shop-keys button {
+  position: relative;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  text-shadow: 0 -.04em #ffbea2, 0 .09em #9b1620;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.shop-keys [data-key="24"] { grid-column: 2 }
+.shop-keys [data-key="26"] { grid-column: 2 / 4; text-indent: -999em }
+.shop-keys [data-key="26"]::after {
+  content: '';
+  position: absolute;
+  inset: 16% 27%;
+  background: currentColor;
+  clip-path: polygon(0 50%, 36% 0, 36% 29%, 100% 29%, 100% 71%, 36% 71%, 36% 100%);
+  box-shadow: inset 0 -.07em #a51318;
+}
+.shop-keys .shop-finish {
+  grid-area: 10 / 1 / 11 / 5;
+  margin: 0 -13%;
+  font-size: 1.14em;
+  letter-spacing: .22em;
+  text-indent: .22em;
+  transform: skewX(-9deg);
+}
+.shop-finish[aria-disabled="true"] { opacity: .52; cursor: default }
+.shop-finish[aria-disabled="true"]::before { display: none }
+.shop-keys button:hover, .shop-keys button:focus-visible { color: #ffe988 }
+.shop-keys [aria-current="true"] {
+  z-index: 1;
+  color: white;
+  text-shadow: 0 .065em #870007, 0 0 .3em #ffefa0;
+}
+.shop-keys [aria-current="true"]::before {
+  content: '';
+  position: absolute;
+  inset: 0 .1em;
+  z-index: -1;
+  transform: skewX(-9deg);
+  background: linear-gradient(#ff6937, #ec1000 52%, #a80912);
+  box-shadow: inset 0 .055em #ffe899, inset 0 -.055em #f33;
+  animation: shop-flash .52s ease-in-out infinite alternate;
+}
+@keyframes shop-flash { to { filter: brightness(1.4); box-shadow: 0 0 .38em #ff2b15 } }
+#driver-name {
+  position: absolute;
+  inset: auto 0 0;
+  color: #fff8e4;
+  font-size: 1.17em;
+  scale: 1.12 1;
+}
+#driver-name span {
+  display: inline-block;
+  vertical-align: top;
+  width: .97em;
+  height: 1em;
+  color: #ff6042;
+  text-shadow: 0 -.045em #ffce91, 0 .08em #a51318;
+}
+#driver-name span:empty::after {
+  content: '';
+  display: block;
+  margin: .78em .12em 0;
+  height: .11em;
+  background: currentColor;
+  box-shadow: 0 .08em #a51318;
+}

@@ -12,11 +12,11 @@ export default defineConfig({
     fs: {
       strict: true,
       allow: [localPath('./src'), localPath('./node_modules')],
-      deny: ['**/*.nes', '**/*.NES', '**/.env*', '**/.git/**', '**/*.{crt,pem}'],
+      deny: ['**/*.nes', '**/*.NES', '**/*.mov', '**/*.MOV', '**/.env*', '**/.git/**', '**/*.{crt,pem}'],
     },
   },
   plugins: [{
-    name: 'private-cartridge',
+    name: 'private-media',
     enforce: 'pre',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
@@ -27,7 +27,7 @@ export default defineConfig({
           res.writeHead(400).end()
           return
         }
-        if (/\.nes\b/i.test(path)) {
+        if (/\.(?:nes|mov)\b/i.test(path)) {
           res.writeHead(404).end()
           return
         }

@@ -1,53 +1,42 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { assembly } from './assembly.ts'
 import { direction } from './physics.ts'
 import { elevation } from './course.ts'
 import type { State } from './types.ts'
 
 const { PI, sin, cos } = Math
 const { clamp, lerp } = THREE.MathUtils
-const pink = 0xff138d, cherry = 0xb50951, rose = 0xff60b1
 const sun = 0xffbc24, white = 0xfffbef, tire = 0x171522, black = 0x100f1e
 const alloy = 0xacaeba, glass = 0x14253d
 const axle = 3.97, tread = 3.16, radius = 1.67
 
-// Collect the hard-surface parts into one draw per rigid assembly. Local -X is the nose.
-function assembly() {
-  const parts: THREE.BufferGeometry[] = []
-  function part(color: number, geometry: THREE.BufferGeometry, x: number, y: number, z: number) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry
-    g.deleteAttribute('uv')
-    g.translate(x, y, z)
-    const colors = new Float32Array(g.getAttribute('position').count * 3)
-    const tint = new THREE.Color(color)
-    for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i)
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    parts.push(g)
-  }
-  function box(color: number, x: number, y: number, z: number, w: number, h: number, d: number, angle = 0) {
-    part(color, new THREE.BoxGeometry(w, h, d).rotateZ(angle), x, y, z)
-  }
-  function bar(color: number, r: number, a: number[], b: number[]) {
-    const from = new THREE.Vector3(...a)
-    const to = new THREE.Vector3(...b)
-    const delta = to.sub(from)
-    const rod = new THREE.CylinderGeometry(r, r, delta.length(), r > 0.5 ? 16 : 8)
-    const mid = from.addScaledVector(delta, 0.5)
-    rod.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize()))
-    part(color, rod, mid.x, mid.y, mid.z)
-  }
-  function geometry() {
-    return mergeGeometries(parts)
-  }
-  return { box, bar, geometry }
-}
+// Angled, hand-lettered roof decals stay legible at miniature scale.
+const liveries = [
+  {
+    base: 0xff138d, shade: 0xb50951, highlight: 0xff60b1, stripe: sun,
+    decal: 'M33 33 60 16H88L74 91H95L91 112H22L26 91H47L56 44 29 55Z',
+  },
+  {
+    base: 0xffe00e, shade: 0xc57e04, highlight: 0xfffc77, stripe: 0xe54017,
+    decal: 'M31 16H96L108 29 103 57 92 67 48 81 46 90H98L94 112H14L21 73 32 63 76 49 78 38H27Z',
+  },
+  {
+    base: 0x9637ff, shade: 0x5126ad, highlight: 0xd381ff, stripe: 0x37e5ff,
+    decal: 'M30 16H97L108 28 103 54 89 64 99 74 94 101 81 112H14L18 90H69L72 75H36L40 53H76L79 38H26Z',
+  },
+  {
+    base: 0xc6d1de, shade: 0x6e7890, highlight: 0xf6fdff, stripe: 0x2064a6,
+    decal: 'M27 16H55L45 68H67L77 16H105L95 68H107L103 90H91L87 112H59L63 90H13Z',
+  },
+]
 
-function bodyGeometry() {
+// Local -X is the nose.
+function bodyGeometry({base, shade, highlight, stripe}: typeof liveries[number]) {
   const { box, bar, geometry } = assembly()
   box(black, 0, 1.59, 0, 11.85, 1.54, 4.65)
-  box(cherry, -0.2, 2.04, 0, 11.72, 0.85, 5.0)
-  box(pink, -1.77, 2.66, 0, 8.53, 0.83, 5.23)
-  box(pink, -6.04, 2.09, 0, 0.69, 1.74, 5.59)
+  box(shade, -0.2, 2.04, 0, 11.72, 0.85, 5.0)
+  box(base, -1.77, 2.66, 0, 8.53, 0.83, 5.23)
+  box(base, -6.04, 2.09, 0, 0.69, 1.74, 5.59)
   box(black, -6.41, 2.15, 0, 0.12, 0.94, 4.95)
   box(black, -6.4, 1.25, 0, 0.54, 0.68, 5.94)
   box(alloy, -6.68, 1.46, 0, 0.15, 0.17, 5.77)
@@ -55,17 +44,17 @@ function bodyGeometry() {
 
   // Racing stripes, dark hood scoop and wide angled glass on the cab.
   box(white, -4.36, 3.09, 0, 3.92, 0.09, 1.18)
-  box(sun, -4.36, 3.09, -0.88, 3.92, 0.09, 0.34)
-  box(cherry, -3.68, 3.22, 0, 1.22, 0.23, 1.97, -0.11)
+  box(stripe, -4.36, 3.09, -0.88, 3.92, 0.09, 0.34)
+  box(shade, -3.68, 3.22, 0, 1.22, 0.23, 1.97, -0.11)
   box(black, -4.28, 3.23, 0, 0.13, 0.2, 1.66)
   box(glass, 0.17, 3.89, 0, 3.73, 1.89, 4.64)
   box(0x203758, -1.96, 3.9, 0, 0.71, 2.2, 4.6, -0.52)
   box(0x7094b4, -2.05, 4.49, 0, 0.11, 0.22, 4.49, -0.52)
-  box(pink, 0.27, 4.91, 0, 4.17, 0.41, 4.96)
-  box(rose, -1.78, 5.02, 0, 0.2, 0.21, 4.87)
+  box(base, 0.27, 4.91, 0, 4.17, 0.41, 4.96)
+  box(highlight, -1.78, 5.02, 0, 0.2, 0.21, 4.87)
   box(black, 4.27, 2.36, 0, 3.51, 0.59, 5.32)
-  box(cherry, 6.04, 2.11, 0, 0.54, 1.86, 5.62)
-  box(pink, 6.04, 2.92, 0, 0.62, 0.48, 5.65)
+  box(shade, 6.04, 2.11, 0, 0.54, 1.86, 5.62)
+  box(base, 6.04, 2.92, 0, 0.62, 0.48, 5.65)
   box(black, 6.29, 1.17, 0, 0.53, 0.46, 5.86)
   box(alloy, 6.48, 1.28, 0, 0.19, 0.23, 5.77)
   box(sun, 6.33, 2.25, 0, 0.12, 0.58, 1.37)
@@ -80,17 +69,17 @@ function bodyGeometry() {
     box(0xff2823, 6.34, 2.23, side * 2.23, 0.12, 0.71, 0.77)
     bar(black, 0.36, [5.56, 1.01, 1.52 * side], [6.72, 1.01, 1.52 * side])
     bar(alloy, 0.39, [6.39, 1.01, 1.52 * side], [6.68, 1.01, 1.52 * side])
-    box(pink, 0, 2.18, side * 2.71, 4.74, 1.82, 0.64)
+    box(base, 0, 2.18, side * 2.71, 4.74, 1.82, 0.64)
     box(white, 0, 2.22, side * 3.05, 4.69, 0.39, 0.11, 0.19)
-    box(sun, 0, 1.87, side * 3.05, 4.69, 0.26, 0.11, 0.19)
+    box(stripe, 0, 1.87, side * 3.05, 4.69, 0.26, 0.11, 0.19)
     box(black, 0, 1.12, side * 2.86, 4.84, 0.38, 0.42)
     for (const end of [-1, 1]) {
-      box(pink, end * 3.96, 3.16, side * 2.49, 4.41, 0.73, 1.14)
-      box(rose, end * 3.96, 3.51, side * 2.82, 4.43, 0.14, 0.39)
+      box(base, end * 3.96, 3.16, side * 2.49, 4.41, 0.73, 1.14)
+      box(highlight, end * 3.96, 3.51, side * 2.82, 4.43, 0.14, 0.39)
     }
-    bar(rose, 0.18, [-2.79, 3.12, side * 2.51], [-1.65, 4.91, side * 2.37])
+    bar(highlight, 0.18, [-2.79, 3.12, side * 2.51], [-1.65, 4.91, side * 2.37])
     box(black, 0.89, 3.96, side * 2.35, 0.27, 1.8, 0.19)
-    box(pink, 2.0, 3.9, side * 2.34, 0.45, 1.95, 0.38)
+    box(base, 2.0, 3.9, side * 2.34, 0.45, 1.95, 0.38)
     bar(black, 0.17, [2.58, 4.7, side * 2.47], [2.58, 3.44, side * 2.47])
     bar(black, 0.18, [2.58, 4.7, side * 2.47], [5.66, 3.27, side * 2.42])
     bar(alloy, 0.095, [2.78, 4.68, side * 2.47], [5.66, 3.33, side * 2.42])
@@ -124,20 +113,15 @@ function texture(draw: (ctx: CanvasRenderingContext2D) => void) {
   return texture
 }
 
-function numberPlate() {
+function numberPlate(decal: string) {
   const map = texture(ctx => {
-    // Hand-lettered number one with a dark keyline to read at race scale.
+    const path = new Path2D(decal)
     ctx.fillStyle = '#fff8e4'
     ctx.strokeStyle = '#28152b'
     ctx.lineJoin = 'round'
     ctx.lineWidth = 14
-    ctx.beginPath()
-    ctx.moveTo(33, 33)
-    for (const [x, y] of [[60, 16], [88, 16], [74, 91], [95, 91], [91, 112],
-      [22, 112], [26, 91], [47, 91], [56, 44], [29, 55]]) ctx.lineTo(x, y)
-    ctx.closePath()
-    ctx.stroke()
-    ctx.fill()
+    ctx.stroke(path)
+    ctx.fill(path)
   })
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.09, 4.94), new THREE.MeshBasicMaterial({map, transparent: true}))
   plate.rotation.x = -PI / 2
@@ -280,15 +264,18 @@ function headingAngle(heading: number) {
   return Math.atan2(lerp(a.y, b.y, f), -lerp(a.x, b.x, f))
 }
 
-export function createTruck(scene: THREE.Group) {
+// The fleet shares static geometry and material, never animated transforms.
+const wheel = wheelGeometry()
+const paint = new THREE.MeshLambertMaterial({vertexColors: true})
+
+export function createTruck(scene: THREE.Group, index = 0) {
   const shell = new THREE.Group()
-  const paint = new THREE.MeshLambertMaterial({vertexColors: true})
-  const body = new THREE.Mesh(bodyGeometry(), paint)
+  const livery = liveries[index]
+  const body = new THREE.Mesh(bodyGeometry(livery), paint)
   const flames = exhaust()
   body.castShadow = true
-  body.add(numberPlate(), flames)
+  body.add(numberPlate(livery.decal), flames)
   shell.add(body)
-  const wheel = wheelGeometry()
   const wheels: THREE.Mesh[] = []
   for (const x of [-axle, axle]) {
     for (const z of [-tread, tread]) {

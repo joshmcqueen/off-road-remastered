@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { FixedClock } from '../src/controls.ts'
+import { createState } from '../src/physics.ts'
+import { createRace, stepRace } from '../src/race.ts'
+import { isDrivable, world } from '../src/track.ts'
+
+const idle = { throttle: false, left: false, right: false, nitro: false }
+
+test('each rival can lap a parked player repeatedly using the stock jumps and nitros', t => {
+  const race = createRace()
+  const flew = new Set<number>()
+  for (let tick = 0; tick < 90 + 60 * 60; tick++) {
+    const before = [...race.laps]
+    stepRace(race, idle)
+    for (const [i, truck] of race.trucks.entries()) {
+      assert.equal(truck.tick, race.ticks)
+      assert.ok(isDrivable(truck.x, truck.y), `truck ${i + 1} left the road at tick ${tick}`)
+      if (truck.airborne) flew.add(i)
+      if (race.laps[i] !== before[i]) {
+        assert.equal(race.laps[i], before[i] + 1)
+        assert.ok(truck.y >= 217 && Math.abs(truck.x - 119) < 10, 'credited away from the stripe')
+      }
+    }
+  }
+  assert.equal(race.laps[0], 1)
+  for (const i of [1, 2, 3]) {
+    assert.ok(race.laps[i] >= 3, `truck ${i + 1} stuck on lap ${race.laps[i]}`)
+    assert.ok(flew.has(i))
+    assert.ok(race.trucks[i].nitros < 25)
+  }
+  t.diagnostic(`Laps after one minute: ${race.laps.join(', ')}`)
+})
+
+test('rivals recover from pointing backwards and running into a wall', () => {
+  const race = createRace()
+  for (let i = 0; i < 90; i++) stepRace(race, idle)
+  // Point #2 east along the inside wall and #3 south into the outside wall.
+  for (const [car, x, y, heading] of [[1, 100, 217, 96], [2, 95, 235, 64]]) {
+    race.trucks[car] = createState({ ...world, spawn: { x, y, heading } })
+    race.trucks[car].speed = 55
+  }
+  for (let i = 0; i < 40 * 60; i++) stepRace(race, idle)
+  assert.ok(race.trucks[2].hits > 0)
+  for (const i of [1, 2, 3]) assert.ok(race.laps[i] >= 2, `truck ${i + 1} failed to recover`)
+})
+
+test('a stopped player across the narrow left chute cannot pin the field', () => {
+  const race = createRace()
+  race.trucks[0] = createState({ ...world, spawn: { x: 113, y: 166, heading: 0 } })
+  for (let i = 0; i < 90 + 40 * 60; i++) stepRace(race, idle)
+  for (const i of [1, 2, 3]) assert.ok(race.laps[i] >= 2, `truck ${i + 1} blocked`)
+})
+
+test('the same driving inputs reproduce every truck and race counter across frame rates', () => {
+  function run(hz: number) {
+    const clock = new FixedClock()
+    const race = createRace()
+    for (let frame = 0; frame < hz * 30; frame++) {
+      clock.advance(1000 / hz, () => stepRace(race, {
+        throttle: true,
+        right: race.ticks % 300 > 160,
+        left: race.ticks % 300 < 20,
+        nitro: race.ticks % 250 === 85,
+      }))
+    }
+    assert.equal(race.ticks, 30 * 60 - 90)
+    return race
+  }
+  assert.deepEqual(run(30), run(144))
+})

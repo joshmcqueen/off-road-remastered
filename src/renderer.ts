@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { createCourse, elevation } from './course.ts'
 import { createTruck } from './truck.ts'
 import { createStadium } from './stadium.ts'
-import { limits } from './track.ts'
+import { createMarshal, createMoneyBag } from './trackside.ts'
+import { limits, startingGrid } from './track.ts'
+import type { Race } from './race.ts'
 import type { State } from './types.ts'
 
 function createOverlay(parent: THREE.Group) {
@@ -67,7 +69,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const camera = new THREE.OrthographicCamera(-150, 150, 110, -110, 1, 1200)
   createCourse(map)
   createStadium(map)
-  const truck = createTruck(map)
+  const marshal = createMarshal(map)
+  const bag = createMoneyBag(map)
+  const trucks = startingGrid.map((_, i) => {
+    const group = new THREE.Group()
+    map.add(group)
+    return {group, ...createTruck(group, i)}
+  })
   const diagnostics = createOverlay(map)
 
   function resize() {
@@ -90,9 +98,17 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   }
   resize()
 
-  function render(s: State, dt: number, debug: boolean) {
-    truck.update(s, dt)
-    diagnostics(s, debug)
+  function render(s: Race | State, dt: number, debug: boolean) {
+    // The solo replay fixture supplies only the original player's State.
+    const racing = 'trucks' in s
+    const field = racing ? s.trucks : [s]
+    trucks.forEach(({group, update}, i) => {
+      group.visible = i < field.length
+      if (group.visible) update(field[i], dt)
+    })
+    marshal(racing ? s.ticks - s.grid : 0, racing)
+    bag(racing ? s.ticks : 0, racing && s.bag)
+    diagnostics(field[0], debug)
     renderer.render(scene, camera)
   }
   return { resize, render }

@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, realpath } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import drive from '../tests/drive.json' with {type:'json'}
@@ -9,12 +9,17 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:5173/'
 const base = new URL(url)
 if (!['localhost', '127.0.0.1'].includes(base.hostname)) throw Error('Use a loopback URL')
 
-const name = "Ivan 'Ironman' Stewart's Super Off Road (USA).nes"
-for (const path of [name, '@fs/' + resolve(name), '@fs/' + resolve(name) + '?raw']) {
-  const res = await fetch(new URL(encodeURI(path), base))
-  assert.equal(res.status, 404, 'Dev server must reject .nes URLs')
+for (const name of ["Ivan 'Ironman' Stewart's Super Off Road (USA).nes", 'gameplay.mov']) {
+  const paths = new Set([resolve(name), await realpath(name).catch(() => resolve(name))])
+  const routes = [name, ...Array.from(paths, path => '@fs/' + path)]
+  for (const route of routes) {
+    for (const suffix of ['', '?raw']) {
+      const res = await fetch(new URL(encodeURI(route) + suffix, base))
+      assert.equal(res.status, 404, 'Dev server must reject ' + route + suffix)
+    }
+  }
 }
-console.log('ROM blocked at direct and Vite filesystem URLs.')
+console.log('ROM and source video blocked at direct and Vite filesystem URLs.')
 
 const browser = await chromium.launch({channel:'chrome'})
 const page = await browser.newPage({viewport: {width:1600, height:900}})
@@ -29,13 +34,102 @@ const shot = name => page.screenshot({path: 'artifacts/' + name + '.png'})
 const press = key => page.keyboard.press(key)
 const down = key => page.keyboard.down(key)
 const up = key => page.keyboard.up(key)
-const count = () => page.locator('output').textContent()
-const stats = () => page.locator('pre').textContent()
+const count = async () => Number(await page.locator('[data-nitro="0"]').textContent())
+const stats = () => page.locator('aside pre').textContent()
+const timer = () => page.locator('#timer').textContent()
+const scene = async expected => assert.equal(await page.getAttribute('body', 'data-scene'), expected)
+const nameIs = async name => assert.equal(await page.textContent('#driver-name'), '“' + name + '”')
 
-// Change only the cadence of requestAnimationFrame in the test browser.
-// The simulation receives ordinary keyboard events. No game hooks are used.
+async function identity(name, country) {
+  assert.equal(await page.textContent('#driver'), name)
+  assert.equal(await page.getAttribute('.race-hud .country-flag', 'aria-label'), country)
+}
+
+// Use Chrome's own clock and real pointer hit-testing on an alternate path.
+async function alternate() {
+  await page.goto(url)
+  await scene('credits')
+  await down('Enter')
+  await down('Enter') // auto-repeat mustn't skip the next screen
+  await up('Enter')
+  await scene('title')
+  await page.mouse.click(250, 250)
+  await scene('players')
+  await press('ArrowDown')
+  await page.locator('[data-players="1"]').click()
+  await scene('shop')
+  await press('ArrowRight')
+  await press('Enter')
+  await nameIs('B')
+  await press('Backspace')
+  const key = name => page.getByRole('button', { name, exact: true })
+  assert.ok(await key('FINISH').isDisabled())
+  await scene('shop')
+  await press('m')
+  await nameIs('M')
+  assert.equal(await page.getAttribute('#mute', 'aria-pressed'), 'false')
+  await press('Backspace')
+  await page.keyboard.type('rfwad')
+  await nameIs('RFWA')
+  assert.ok(await page.locator('aside').isHidden())
+  await press('Backspace')
+  await press('d')
+  await nameIs('RFWD')
+  await key('Delete').click()
+  await key('Delete').click()
+  await press('Space')
+  await page.keyboard.type('_6')
+  await nameIs('RF')
+  await key('X').click()
+  assert.ok(await key('FINISH').isDisabled())
+  await key('A').click()
+  await nameIs('RFXA')
+  await press('Escape')
+  await scene('players')
+  await press('Enter')
+  await nameIs('RFXA')
+  await key('FINISH').click()
+  await scene('trophies')
+  await press('Space')
+  await scene('country')
+  await press('ArrowDown')
+  assert.equal(await page.getAttribute('[data-country="1"]', 'aria-pressed'), 'true')
+  await page.locator('[data-country="3"]').click()
+  await scene('flag')
+  await press('Enter')
+  await scene('qualifying')
+  await press('Escape')
+  await scene('country')
+  assert.equal(await page.getAttribute('[data-country="3"]', 'aria-pressed'), 'true')
+  await press('Escape')
+  await nameIs('RFXA')
+  await key('FINISH').click()
+  for (const next of ['country', 'flag', 'qualifying', 'race1']) {
+    await press('Enter')
+    await scene(next)
+  }
+  await down('Space')
+  await scene('grid')
+  await page.waitForFunction(() => document.querySelector('#driver')?.textContent === 'RFXA')
+  await identity('RFXA', 'Canada')
+  assert.ok(await page.locator('aside').isHidden())
+  await press('f')
+  await page.waitForFunction(() => document.body.dataset.scene === 'race')
+  await page.waitForFunction(() => /Tick [1-9]/.test(document.querySelector('aside pre').textContent))
+  await up('Space')
+  assert.equal(await count(), 25)
+  await down('ArrowUp')
+  await page.waitForFunction(() => /Speed +[1-9]/.test(document.querySelector('aside pre').textContent))
+  await up('ArrowUp')
+  console.log('Passed pointer, skip, edit, back, alternate identity, key isolation and live launch checks.')
+}
+
+// Change only the cadence of requestAnimationFrame. The simulation receives
+// ordinary keyboard events, including through all 119 replay segments.
 async function deterministicClock() {
   await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window)
+    window.layout = () => new Promise(resolve => raf(() => raf(resolve)))
     let pending = new Map(), id = 0, ticks = 0
     window.requestAnimationFrame = fn => { pending.set(++id, fn); return id }
     window.cancelAnimationFrame = i => pending.delete(i)
@@ -47,7 +141,6 @@ async function deterministicClock() {
     }
   })
   await page.reload()
-  await page.evaluate(() => document.fonts.ready)
   await advance(0)
 }
 
@@ -59,6 +152,202 @@ async function advance(ticks, stride = 12) {
       n -= delta
     } while (n > 0)
   }, [ticks, stride])
+}
+
+async function capture(name) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all([...document.images].map(img => img.decode()))
+  })
+  // Let the title checks unfold and shorter card fades finish on the CSS clock.
+  await page.waitForTimeout(name === 'title' ? 1050 : 230)
+  for (const width of [1200, 1600]) {
+    await page.setViewportSize({width, height:900})
+    await page.evaluate(() => window.layout())
+    await advance(0)
+    await shot(name + (width === 1200 ? '-4x3' : '-16x9'))
+  }
+}
+
+async function hide(value) {
+  await page.evaluate(hidden => {
+    if (hidden) {
+      Object.defineProperty(document, 'hidden', {configurable:true, value:true})
+      Object.defineProperty(document, 'visibilityState', {configurable:true, value:'hidden'})
+    } else {
+      delete document.hidden
+      delete document.visibilityState
+    }
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, value)
+  await advance(0)
+}
+
+async function opening() {
+  await deterministicClock()
+  await advance(60)
+  await scene('credits')
+  await capture('credits')
+  await hide(true)
+  await advance(360)
+  await scene('credits')
+  await hide(false)
+  await advance(180)
+  await scene('title')
+  await capture('title')
+  await advance(300)
+  await scene('players')
+  await advance(600)
+  await scene('players')
+  await capture('players')
+  const mute = page.locator('#mute')
+  for (const muted of ['true', 'false']) {
+    await mute.click()
+    assert.equal(await mute.getAttribute('aria-pressed'), muted)
+    await scene('players')
+  }
+  await page.mouse.move(0, 0)
+
+  await press('Enter')
+  await scene('shop')
+  await page.keyboard.type('jos')
+  await press('Enter')
+  await scene('shop')
+  await nameIs('JOS')
+  await capture('shop-partial')
+  await press('h')
+  await nameIs('JOSH')
+  await capture('shop')
+  await press('Enter')
+  await scene('trophies')
+  await advance(0)
+  await advance(24)
+  await capture('trophies')
+  await advance(72)
+  await scene('country')
+  await capture('country')
+  await press('Enter')
+  await scene('flag')
+  await advance(0)
+  await advance(24)
+  assert.equal(await page.getAttribute('[data-car="1"] .country-flag', 'aria-label'), 'Italy')
+  await capture('flag')
+  await advance(60)
+  await scene('qualifying')
+  await capture('qualifying')
+  await advance(264)
+  await scene('race1')
+  await capture('race1')
+  await press('Space')
+  await scene('grid')
+  await advance(0)
+  console.log('Opening, hidden timers, mute, JOSH and Italy passed.')
+}
+
+async function race() {
+  await advance(18)
+  await identity('JOSH', 'Italy')
+  assert.deepEqual(await page.locator('[data-lap]').allTextContents(), ['1','1','1','1'])
+  assert.deepEqual(await page.locator('[data-nitro]').allTextContents(), ['25','25','25','25'])
+  await capture('fandango')
+  await press('f')
+  await down('w')
+  await down('Space')
+  await advance(71)
+  await scene('grid')
+  assert.equal(await timer(), '0:00.00')
+  assert.match(await stats(), /XY +140\.00 +220\.00/)
+  await capture('diagnostics')
+  await advance(1)
+  await scene('race')
+  assert.equal(await timer(), '0:00.00')
+  await advance(1)
+  assert.match(await stats(), /Speed +1 /)
+  assert.equal(await count(), 25)
+  await up('Space')
+  await advance(59)
+  assert.equal(await timer(), '0:01.00')
+  assert.equal(await page.textContent('[data-lap="0"]'), '1')
+  await press('f')
+  await capture('race')
+
+  // Let the pack clear the first bend. Collect the bag after it appears.
+  await up('w')
+  await advance(540)
+  assert.equal(await page.textContent('#cash'), '$0')
+  assert.equal(await timer(), '0:10.00')
+  await shot('moneybag')
+  await down('w')
+  await down('d')
+  await advance(4)
+  await up('d')
+  await advance(176)
+  await up('w')
+  assert.equal(await page.textContent('#cash'), '$10,000')
+  await shot('cash')
+  await press('Escape')
+  await advance(0)
+  assert.ok(await page.locator('#pause').isVisible())
+  await shot('paused')
+  const parked = await page.screenshot()
+  await advance(180)
+  assert.equal(await timer(), '0:13.00')
+  assert.ok(parked.equals(await page.screenshot()), 'field moved while paused')
+  await press('Escape')
+  await advance(0)
+  await advance(1020)
+  assert.equal(await timer(), '0:30.00')
+  const laps = (await page.locator('[data-lap]').allTextContents()).map(Number)
+  assert.ok(laps.slice(1).every(n => n >= 2), 'CPU laps: ' + laps)
+  await advance(1799)
+  assert.equal(await timer(), '0:59.98')
+  await advance(1)
+  assert.equal(await timer(), '1:00.00')
+  await advance(15)
+  assert.equal(await timer(), '1:00.25')
+  await capture('minute')
+  await press('Space')
+  await advance(2)
+  assert.equal(await count(), 24)
+  await press('r')
+  await advance(0)
+  await scene('grid')
+  await identity('JOSH', 'Italy')
+  assert.equal(await timer(), '0:00.00')
+  assert.equal(await page.textContent('#cash'), '$0')
+  assert.deepEqual(await page.locator('[data-lap]').allTextContents(), ['1','1','1','1'])
+  assert.deepEqual(await page.locator('[data-nitro]').allTextContents(), ['25','25','25','25'])
+  await down('w')
+  await hide(true)
+  await advance(180)
+  await scene('grid')
+  await hide(false)
+  await advance(90)
+  await scene('race')
+  await press('f')
+  await advance(1)
+  assert.match(await stats(), /Speed +0 /, 'hiding the tab must release throttle')
+  await up('w')
+  await down('w')
+  await advance(17)
+  await press('Space')
+  await advance(49, 1)
+  assert.match(await stats(), /Air +ΔZ/)
+  assert.equal(await count(), 24)
+  await up('w')
+  await press('f')
+  await capture('race-jump')
+  await down('Space')
+  await advance(1)
+  await page.locator('#mute').focus()
+  await up('Space')
+  await advance(1)
+  assert.equal(await page.locator('kbd.down').count(), 0)
+  await page.locator('#mute').blur()
+  await press('Space')
+  await advance(1)
+  assert.equal(await count(), 22, 'focus changes must not latch nitro')
+  console.log('Grid release, live HUD, cash, pause, CPU laps, nitro and race reset passed.')
 }
 
 async function replay() {
@@ -88,31 +377,15 @@ async function replay() {
   console.log('Three circuits via Chrome keyboard matched simulation at all ' + drive.length + ' changes.')
 }
 
-try {
-  // First capture actual animation and resizing under the browser's own clock.
-  await page.goto(url)
-  await page.locator('.meter i').first().waitFor({timeout: 8000})
-  await page.evaluate(() => document.fonts.ready)
-  await shot('fandango-16x9')
-  assert.equal(await count(), '25')
-  await page.setViewportSize({width:1200, height:900})
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  await shot('fandango-4x3')
-  await press('f')
-  assert.ok(await page.locator('aside').isVisible())
-  await down('ArrowUp')
-  await page.waitForFunction(() => /Speed +55 /.test(document.querySelector('pre').textContent))
-  await up('ArrowUp')
-  await shot('diagnostics')
-  await press('Escape')
-  const still = await stats()
-  await shot('paused')
-  assert.equal(await stats(), still)
-  await press('Escape')
-  await page.waitForFunction(() => /Speed +0 /.test(document.querySelector('pre').textContent))
-
-  await page.setViewportSize({width:1600, height:900})
-  await deterministicClock()
+// Substitute only the entry point for solo regression. No public query flag
+// or alternate route lets a player bypass the normal game.
+async function solo() {
+  await page.route(url => url.pathname === '/main.ts', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "import { start } from '/game.ts'; start(true)",
+  }))
+  await page.reload()
+  await advance(0)
   await press('f')
   await down('ArrowLeft')
   await advance(2)
@@ -128,12 +401,12 @@ try {
   await advance(45, 1)
   await down('Space')
   await advance(24, 1)
-  assert.equal(await count(), '24')
+  assert.equal(await count(), 24)
   await up('Space')
   await press('f')
   assert.ok(await page.locator('aside').isHidden())
   await advance(20, 1)
-  await shot('jump')
+  await capture('jump')
   await press('f')
   await advance(0)
   assert.match(await stats(), /Air +ΔZ/)
@@ -147,13 +420,20 @@ try {
     await press('Space')
     await advance(2)
   }
-  assert.equal(await count(), '00')
+  assert.equal(await count(), 0)
   await press('r')
   await advance(0)
-  assert.equal(await count(), '25')
+  assert.equal(await count(), 25)
   assert.match(await stats(), /XY +140\.00 +220\.00/)
-  console.log('Passed controls, coasting, jump, wall hit, blur, nitro, restart, pause and debug checks.')
+  console.log('Passed solo steering, jump, wall hit, blur, nitro, restart and debug checks.')
   await replay()
+}
+
+try {
+  await alternate()
+  await opening()
+  await race()
+  await solo()
   assert.deepEqual(errors, [])
 } finally {
   if (errors.length) console.error(errors)

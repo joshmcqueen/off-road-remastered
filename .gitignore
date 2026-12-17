@@ -1,6 +1,7 @@
 # Local cartridge and reference material
 *.[nN][eE][sS]
 /stage-1-screenshot.png
+gameplay.mov
 /src/generated/
 
 # Dependencies, output and local QA captures

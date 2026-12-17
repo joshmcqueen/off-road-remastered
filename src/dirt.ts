@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { paintTerrain } from './terrainPaint.ts'
+import { startingGrid, stripe } from './track.ts'
 
 export interface Point { x: number, y: number }
 
@@ -95,7 +96,7 @@ export function dirtMap(loops: Point[][]) {
   // The start is aligned to the direction of traffic. The slight rake
   // echoes the painted stripe on the original 8-bit course.
   ctx.save()
-  ctx.transform(1, 0, -.4, 1, 119, 227)
+  ctx.transform(1, 0, stripe.rake, 1, stripe.x, stripe.y)
   ctx.fillStyle = '#fce6bf'
   ctx.fillRect(-4, -17, 8, 34)
   for (let row = -7; row < 7; row++) for (let col = 0; col < 3; col++) {
@@ -105,12 +106,12 @@ export function dirtMap(loops: Point[][]) {
   ctx.restore()
   ctx.strokeStyle = '#fff9dCB8'
   ctx.lineWidth = .52
-  for (const y of [220, 233]) {
+  for (const { x, y } of startingGrid) {
     ctx.beginPath()
-    ctx.moveTo(135, y - 5)
-    ctx.lineTo(132, y - 5)
-    ctx.lineTo(132, y + 5)
-    ctx.lineTo(135, y + 5)
+    ctx.moveTo(x - 5, y - 5)
+    ctx.lineTo(x - 8, y - 5)
+    ctx.lineTo(x - 8, y + 5)
+    ctx.lineTo(x - 5, y + 5)
     ctx.stroke()
   }
 
