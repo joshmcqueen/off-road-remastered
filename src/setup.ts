@@ -17,8 +17,12 @@ const screens: Record<Scene, { ms?: number, next?: Scene, back?: Card }> = {
 }
 
 export const countries = ['Italy', 'France', 'Japan', 'Canada', 'USA', 'Britain', 'Australia', 'Germany']
-export const nameLength = 4
+export const maxNameLength = 4
 export const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '←', 'FINISH']
+
+export function canFinishName(name: string) {
+  return name.length > 0 && name.length <= maxNameLength
+}
 
 // Y and Z, delete and FINISH are centered beneath the full rows.
 const rows = [[0,1,2,3], [4,5,6,7], [8,9,10,11], [12,13,14,15], [16,17,18,19],
@@ -62,9 +66,9 @@ export class Setup {
   }
 
   private append(char: string, typed: boolean): Cue {
-    if (this.name.length >= nameLength) return 'error'
+    if (this.name.length >= maxNameLength) return 'error'
     this.name += char
-    if (typed || this.name.length === nameLength) this.cursor = finish
+    if (typed || this.name.length === maxNameLength) this.cursor = finish
     return 'type'
   }
 
@@ -73,7 +77,7 @@ export class Setup {
     if (!key) return 'error'
     this.cursor = index
     if (index === finish) {
-      if (this.name.length !== nameLength) return 'error'
+      if (!canFinishName(this.name)) return 'error'
       this.show('trophies')
       return 'confirm'
     }

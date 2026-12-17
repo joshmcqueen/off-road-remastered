@@ -1,18 +1,18 @@
 import { garageArt } from './garage.ts'
 import { truckIcon } from './icon.ts'
 import { trophyArt } from './trophy.ts'
-import { keys, nameLength } from './setup.ts'
+import { canFinishName, keys, maxNameLength } from './setup.ts'
 import './shop.css'
 
 function nameEntry(name: string, cursor: number) {
   const buttons = keys.map((key, i) => {
     const label = key === '←' ? 'Delete' : key
-    const finish = key === 'FINISH' ? `class="shop-finish" aria-disabled="${name.length !== nameLength}"` : ''
+    const finish = key === 'FINISH' ? `class="shop-finish" aria-disabled="${!canFinishName(name)}"` : ''
     return `<button type="button" data-key="${i}" aria-label="${label}" ${finish}
       tabindex="${i === cursor ? 0 : -1}" aria-current="${i === cursor}">${key}</button>`
   })
-  const slots = Array.from({ length: nameLength }, (_, i) => `<span>${name[i] ?? ''}</span>`)
-  return `<div class="shop-entry" role="group" aria-label="Enter your four-letter name">
+  const slots = Array.from({ length: maxNameLength }, (_, i) => `<span>${name[i] ?? ''}</span>`)
+  return `<div class="shop-entry" role="group" aria-label="Enter your name using 1 to ${maxNameLength} letters">
     <div class="shop-keys">${buttons.join('')}</div>
     <div id="driver-name" aria-live="polite" aria-atomic="true">“${slots.join('')}”</div>
   </div>`
@@ -48,7 +48,7 @@ export function updateShop(name: string, cursor: number): void {
   entry.querySelectorAll('#driver-name span').forEach((slot, i) => {
     slot.textContent = name[i] ?? ''
   })
-  entry.querySelector('.shop-finish')!.ariaDisabled = String(name.length !== nameLength)
+  entry.querySelector('.shop-finish')!.ariaDisabled = String(!canFinishName(name))
   const previous = entry.querySelector<HTMLButtonElement>('[aria-current="true"]')!
   const current = entry.querySelector<HTMLButtonElement>(`[data-key="${cursor}"]`)!
   if (previous !== current) {

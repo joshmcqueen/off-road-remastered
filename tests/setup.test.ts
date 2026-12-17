@@ -62,25 +62,28 @@ test('direct keys, backtracking and alternate country', () => {
   assert.equal(s.country, 1)
 })
 
-test('FINISH requires exactly four letters, including after edits', () => {
-  const s = shop()
-  const finish = keys.indexOf('FINISH')
-  for (const c of 'joSh') {
-    assert.equal(s.selectKey(finish), 'error')
-    assert.equal(s.scene, 'shop')
-    s.press(' ')
-    s.press('_')
-    s.press('2')
-    s.press(c)
+test('FINISH accepts one to four letters without padding', () => {
+  for (const name of ['j', 'jo', 'joS', 'joSh']) {
+    const s = shop()
+    for (const c of name) s.press(c)
+    assert.equal(s.press('Enter'), 'confirm')
+    assert.equal(s.scene, 'trophies')
+    assert.equal(s.name, name.toUpperCase())
   }
-  assert.equal(s.name, 'JOSH')
-  assert.equal(s.press('a'), 'error')
+})
+
+test('FINISH rejects an empty name and accepts a shortened name', () => {
+  const s = shop()
+  for (const key of [' ', '_', '2']) s.press(key)
+  assert.equal(s.selectKey(keys.indexOf('FINISH')), 'error')
+  s.press('j')
   s.press('Backspace')
   assert.equal(s.press('Enter'), 'error')
-  assert.equal(s.name, 'JOS')
-  s.press('e')
+  assert.equal(s.scene, 'shop')
+  for (const c of 'josh') s.press(c)
+  s.press('Backspace')
   assert.equal(s.press('Enter'), 'confirm')
-  assert.equal(s.name, 'JOSE')
+  assert.equal(s.name, 'JOS')
   assert.equal(s.scene, 'trophies')
 })
 

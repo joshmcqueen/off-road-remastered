@@ -30,7 +30,7 @@ You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the U
 
 1. Watch the opening credits and title, or press **Enter**, **Space** or click to skip one screen at a time. The first key press or click enables browser audio.
 2. Confirm **1 Player** with **Enter**, **Space** or a click. The other player counts are unavailable.
-3. Type **exactly four letters** (A–Z) in the red bay and press **Enter** to finish. You can also click the letters or use the arrow keys and **Enter** to select them. **Backspace** or the on-screen back arrow deletes a letter. **FINISH** lights up when all four slots are filled.
+3. Type **one to four letters** (A–Z) in the red bay and press **Enter** to finish. You can also click the letters or use the arrow keys and **Enter** to select them. **FINISH** becomes available after the first letter. **Backspace** or the on-screen back arrow deletes a letter.
 4. Pick a country with the arrows and **Enter** or **Space**, or click its flag or name. **Esc** steps back through setup and keeps your edits. The qualifying and Race 1 cards advance automatically.
 5. Once the grid appears, hold **W**. The starter releases the trucks after 1.5 seconds. Drive left across the checkered stripe, then steer **right** as you approach the bottom-left hairpin. Release the throttle to coast into tight turns.
 
