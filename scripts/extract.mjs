@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { extractTrack } from './track.mjs'
 import { extractPhysics } from './physics.mjs'
 import { extractMusic } from './music.mjs'
+import { extractEffects } from './effects.mjs'
 
 const root = new URL('../', import.meta.url)
 const rom = await readFile(new URL("Ivan 'Ironman' Stewart's Super Off Road (USA).nes", root))
@@ -35,4 +36,5 @@ const target = new URL('tables.json', dir)
 const data = JSON.stringify(tables) + '\n'
 if (await readFile(target, 'utf8').catch(() => null) !== data) await writeFile(target, data)
 await extractMusic(rom, dir)
-console.log('Offroad Remastered • verified local cartridge, course and truck tables, and soundtrack.')
+await extractEffects(rom, dir)
+console.log('Offroad Remastered • verified local cartridge, course and truck tables, soundtrack and sound effects.')

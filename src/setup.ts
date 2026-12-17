@@ -1,6 +1,6 @@
 export type Card = 'credits' | 'title' | 'players' | 'shop' | 'trophies' | 'country' | 'flag' | 'qualifying' | 'race1'
 type Scene = Card | 'grid'
-type Cue = 'move' | 'confirm' | 'error' | 'type' | 'back'
+export type Cue = 'move' | 'confirm' | 'error' | 'type' | 'back'
 
 // Name entry and country choice require explicit selections before advancing.
 const screens: Record<Scene, { ms?: number, next?: Scene, back?: Card }> = {

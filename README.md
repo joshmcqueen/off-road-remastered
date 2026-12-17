@@ -8,7 +8,7 @@ Fandango is the first track in *Ivan “Ironman” Stewart’s Super Off Road* a
 
 ## Run locally
 
-You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the USA NES cartridge image. The repository excludes the ROM, extracted tables and rendered music.
+You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the USA NES cartridge image. The repository excludes the ROM, extracted tables and rendered audio.
 
 1. Clone the project and install the locked dependencies.
 
@@ -24,7 +24,7 @@ You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the U
    Ivan 'Ironman' Stewart's Super Off Road (USA).nes
    ```
 
-3. Run `npm run dev` and open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.1:5173/). The first run renders all 19 pieces of music locally. Subsequent runs reuse the verified WAVs.
+3. Run `npm run dev` and open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.1:5173/). The first run renders 19 pieces of music and 12 sound effects locally. Subsequent runs reuse the verified WAVs.
 
 ## From the title to the grid
 
@@ -57,6 +57,8 @@ Press **J** or click the music note next to the speaker at any time. The game an
 
 Press **Esc**, **J** or **Back to game** to return to the same spot in the game and its music. If you were already paused, the game stays paused. Listening to another track leaves the race soundtrack unchanged.
 
+The game plays NES menu and racing effects over a synthesized truck motor. You hear your own skids, nitros, landings and collisions, plus the starting signal and any truck’s cash pickup. The original final-lap bell sounds when you enter lap 4. You can keep racing after the bell.
+
 ## Build and test
 
 | Command | What it does |
@@ -65,9 +67,9 @@ Press **Esc**, **J** or **Back to game** to return to the same spot in the game 
 | `npm run test:browser` | Drives the opening, race and solo regression in installed Chrome via Playwright. Saves 4:3 and 16:9 captures in `artifacts/`. Start the dev server first and set `GAME_URL` to its loopback URL if the port differs from 5173. |
 | `npm run build` | Type-checks the project and builds into `dist/`. |
 | `npm run preview` | Serves the production build locally. |
-| `npm run extract` | Validates the cartridge and generates the course and truck tables, music catalog and 48 kHz mono WAVs in `src/generated/`. |
+| `npm run extract` | Validates the cartridge and generates the course and truck tables, music and effect catalogs and 48 kHz mono WAVs in `src/generated/`. |
 
-Development, build and test commands run extraction automatically. Only the local Node script reads the cartridge. Vite serves the game from `src/` and blocks ROM and MOV requests. The reference recording and screenshot are optional local materials. The browser plays the rendered music and synthesizes the engine and other effects. Keep the local build private because it includes the rendered soundtrack.
+Development, build and test commands run extraction automatically. Only the local Node script reads the cartridge. Vite serves the game from `src/` and blocks ROM and MOV requests. The reference recording and screenshot are optional local materials. Keep the local build private because it includes the rendered music and effects.
 
 ## Driving physics
 

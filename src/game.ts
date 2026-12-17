@@ -121,7 +121,7 @@ export function start(solo = false) {
     const before = setup.scene
     const cue = typeof action === 'string' ? setup.press(action) : opening.click(action)
     if (!cue) return
-    audio.cue(cue)
+    audio.menu(cue, setup.scene !== before)
     if (setup.scene !== before) showCard()
     else {
       opening.render(false)
@@ -213,13 +213,10 @@ export function start(solo = false) {
       race.ticks++
       return
     }
-    const { grid, cash: [cash], laps: [lap] } = race
+    const { grid } = race
     stepRace(race, input)
     if (grid && !race.grid) scene('race')
-    if (race.cash[0] !== cash) audio.cue('cash')
-    if (race.laps[0] !== lap) audio.cue('lap')
-    if (race.contacts & 1) audio.cue('hit')
-    audio.update(player, input.throttle)
+    audio.update(race, input.throttle)
   }
 
   function frame(now: number) {

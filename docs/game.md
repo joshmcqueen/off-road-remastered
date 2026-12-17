@@ -9,7 +9,7 @@ The first playable version is Git commit `fc0cde8`. Its [screenshot of Fandango]
 | Change a card or setup input | [setup.ts](../src/setup.ts), [opening.ts](../src/opening.ts) | The art modules and matching CSS for [credits](../src/credits.ts), [title](../src/title.ts), [players and Race 1](../src/cards.ts), [shop](../src/shop.ts), [country](../src/country.ts) and [qualifying](../src/qualify.ts) |
 | Change a driving key or update the HUD | [game.ts](../src/game.ts), [index.html](../src/index.html), [hud.ts](../src/hud.ts) | [controls.ts](../src/controls.ts), [style.css](../src/style.css), [hud.css](../src/hud.css) and the browser test's DOM selectors |
 | Tune the race | [race.ts](../src/race.ts), [cpu.ts](../src/cpu.ts), [contacts.ts](../src/contacts.ts), [laps.ts](../src/laps.ts) | [Race tests](../tests/race.test.ts), [contacts](../tests/contacts.test.ts) and [CPU recovery](../tests/cpu.test.ts) |
-| Change music or sound effects | [Score](../src/music.ts), [effects and mixer](../src/audio.ts) | Scene changes in [game.ts](../src/game.ts), [jukebox](../src/jukebox.ts), [music extraction](../scripts/music.mjs) |
+| Change music or sound effects | [Score](../src/music.ts), [effects](../src/effects.ts), [triggers and mixer](../src/audio.ts) | Scene changes in [game.ts](../src/game.ts), [jukebox](../src/jukebox.ts), [music extraction](../scripts/music.mjs), [effect extraction](../scripts/effects.mjs) |
 | Tune steering, speed, jumps or impacts | [physics.ts](../src/physics.ts) and [types.ts](../src/types.ts) | [Physics tests](../tests/physics.test.ts) and the three-circuit replay |
 | Move a wall or investigate a ramp | [track.ts](../src/track.ts) and [course.ts](../src/course.ts) | [Track tests](../tests/track.test.ts), the debug overlay (F) and [terrain paint](../src/terrainPaint.ts) |
 | Change the truck, suspension, jets or shadow | [truck.ts](../src/truck.ts), [suspension.ts](../src/suspension.ts) | The nose points along local −X. [dust.ts](../src/dust.ts) uses wheel positions and landing strength. |
@@ -21,7 +21,25 @@ The local recording supplied framing, palette and timing references. The illustr
 
 The credits last 3.6 seconds and the title lasts 4.7 seconds. Player selection, name entry and country selection wait for input. The shop accepts one to four letters A–Z and converts typed letters to uppercase. Finishing a name replaces the alphabet for 1.2 seconds while the mechanics keep working. Locking a country shows its flag for one second. Qualifying and Race 1 last 4.4 and 4.7 seconds. Each fresh confirmation skips at most one timed card. Hidden tabs accrue no time.
 
-`GameAudio` creates its Web Audio mixer on a user gesture. The score plays the original mono renders through the master gain. Player speed, throttle, slip and flight still control the synthesized motor and tire sounds. The limiter applies to effects only. Hiding the game or pausing suspends the audio clock.
+`GameAudio` creates its Web Audio mixer on a user gesture. The score plays the original mono renders through the master gain. The limiter handles the rendered effects and the synthesized motor, whose pitch responds to speed, throttle and flight. Hiding the game or pausing suspends the audio clock.
+
+## NES sound effects
+
+The local extractor renders 12 distinct WAVs in `src/generated/effects/` using the same JSNES harness and cache checks as the score. Bank 0 `$F54C` masks off the low bit of the command to index the pointer table at `$DD15`. The original command still matters for retriggering. Bank 0 `$F582` advances active effects independently of music tempo. Measure release using `$0153`, `$0157` and `$015F` for pulse 1, pulse 2 and noise. A menu beep releases in two updates even though its WAV has a longer decay.
+
+| Command | Output | Cartridge evidence |
+| --- | --- | --- |
+| `$10`, `$12`, `$14` | Confirm, move, edit | Bank 3 `$F240`, `$F266` and `$B387`–`$B43A` use pulse 1 via `$A770`. Both inserting and deleting use `$14`. |
+| `$16` | Start | `$E687` calls the noise wrapper `$A785` when the starter countdown expires. |
+| `$09` | Nitro | `$D9D1` follows an inventory decrement, including boosts spent clearing stun. Fresh presses can retrigger the noise. |
+| `$0B` | Skid | `$D7F9`–`$D814` calls pulse 2 via `$A777` on a grounded heading mismatch in the top three bits, with a one-in-four gate. |
+| `$02`, `$03` | Landing, wall impact | `$D60C` and `$DDCA` share the noise sequence at `$DD4A` in bank 0. |
+| `$04`, `$06` | Cash, nitro pickup | Bank 2 `$8374` and `$8361` call the pulse 1 wrapper `$83F9`. Only cash is available in the remaster. |
+| `$1E` | Final lap | Bank 1 `$E5BB` and `$E5EF` test for lap 4. Capture bank 3 `$A717` to start both pulse channels together for 56 updates. |
+
+The remaining audible sequences `$18` and `$1C` have no identified caller. They are exported on pulse 1 for reference. `$0C` and `$0E` point into the title music and `$1A` stops immediately. The jukebox remains music-only.
+
+The remaster plays the starter and any cash pickup for the field. Other events follow the player. Country navigation reuses the cursor sound and substantial truck contacts reuse the wall sound. Sustained wall slides require a contact-free gap before another impact. The bell sounds only on the transition from lap 3 to 4, even though laps continue indefinitely. The score keeps playing underneath effects. The mixer limits interruptions to competing effect channels and protects both pulses during the bell.
 
 ## Music and the jukebox
 

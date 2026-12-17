@@ -3,6 +3,7 @@ import { mkdir, realpath } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import drive from '../tests/drive.json' with {type:'json'}
+import effects from '../src/generated/effects.json' with {type:'json'}
 import { createState, step } from '../src/physics.ts'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:5173/'
@@ -50,6 +51,15 @@ async function identity(name, country) {
 async function alternate() {
   await page.goto(url)
   await scene('credits')
+  // Observe real Web Audio starts on this page only. The next reload clears the probe.
+  await page.evaluate(() => {
+    window.played = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args)
+      if (!this.loop) window.played.push({buffer:this.buffer, context:this.context})
+    }
+  })
   await down('Enter')
   await down('Enter') // auto-repeat mustn't skip the next screen
   await up('Enter')
@@ -125,7 +135,27 @@ async function alternate() {
   await down('ArrowUp')
   await page.waitForFunction(() => /Speed +[1-9]/.test(document.querySelector('aside pre').textContent))
   await up('ArrowUp')
-  console.log('Passed pointer, skip, edit, back, alternate identity, key isolation and live launch checks.')
+  await press('Space')
+  await page.waitForFunction(() => document.querySelector('[data-nitro="0"]').textContent === '24')
+
+  // Compare against fresh decodes at Chrome's output rate, even for short menu beeps.
+  const expected = ['confirm', 'move', 'type', 'launch', 'nitro']
+  const played = await page.evaluate(async clips => {
+    if (!window.played.length) return []
+    const {context} = window.played[0]
+    const names = []
+    for (const {name, file} of clips) {
+      const bytes = await (await fetch('./generated/effects/' + file)).arrayBuffer()
+      const reference = (await context.decodeAudioData(bytes)).getChannelData(0)
+      if (window.played.some(({buffer}) => {
+        if (buffer.length !== reference.length) return false
+        return buffer.getChannelData(0).every((v, i) => v === reference[i])
+      })) names.push(name)
+    }
+    return names
+  }, effects.filter(effect => expected.includes(effect.name)))
+  for (const name of expected) assert.ok(played.includes(name), 'Missing NES effect: ' + name)
+  console.log('Passed pointer, skip, edit, back, alternate identity, key isolation, live launch and NES effects checks.')
 }
 
 // Change only the cadence of requestAnimationFrame. The simulation receives
