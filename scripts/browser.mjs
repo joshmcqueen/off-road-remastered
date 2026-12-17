@@ -48,6 +48,7 @@ const timer = () => page.locator('#timer').textContent()
 const scene = async expected => assert.equal(await page.getAttribute('body', 'data-scene'), expected)
 const nameIs = async name => assert.equal(await page.textContent('#driver-name'), '“' + name + '”')
 const jukebox = page.locator('#jukebox[open]')
+const about = page.locator('#about-game[open]')
 const platform = id => page.locator(`[data-platform="${id}"]`)
 const choices = page.locator('#scene [data-course]')
 const card = course => page.locator(`#scene [data-course="${course.id}"]`)
@@ -66,21 +67,48 @@ async function identity(name, country) {
 
 // Use Chrome's own clock and real pointer hit-testing on an alternate path.
 async function alternate() {
+  // Hold back a course cue. An early start must wait for it, then count once.
+  const gate = Promise.withResolvers()
+  const delayed = '**/music/03-fandango.wav'
+  await page.route(delayed, async route => { await gate.promise; await route.continue() })
+  const sounds = []
+  const record = req => {
+    if (req.resourceType() === 'fetch' && req.url().endsWith('.wav')) sounds.push(req.url())
+  }
+  page.on('request', record)
   await page.goto(url)
-  await scene('credits')
+  await page.waitForFunction(() => {
+    const progress = document.querySelector('#load-progress')
+    return progress.max > 1 && progress.value === progress.max - 1
+  })
+  await scene('loading')
+  assert.equal(new Set(sounds).size, 19 + 10)
+  assert.ok(await page.locator('#start').isHidden())
+  for (const width of [1200, 1600]) {
+    await page.setViewportSize({width, height:900})
+    await shot(width === 1200 ? 'loading-4x3' : 'loading-16x9')
+  }
   // Observe real Web Audio starts on this page only. The next reload clears the probe.
   await page.evaluate(() => {
     window.played = []
+    window.themes = []
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args)
-      if (!this.loop) window.played.push({buffer:this.buffer, context:this.context})
+      if (!this.loop) window.played.push(this.buffer)
+      else if (this.loopEnd) window.themes.push(Math.round(this.buffer.duration))
     }
   })
+  await press('Space')
+  await scene('loading')
+  gate.resolve()
+  await page.locator('#scene .credits').waitFor()
+  await page.unroute(delayed)
   await down('Enter')
   await down('Enter') // auto-repeat mustn't skip the next screen
   await up('Enter')
   await scene('title')
+  assert.deepEqual(await page.evaluate(() => window.themes), [88])
   await page.mouse.click(250, 250)
   await scene('players')
   await press('ArrowDown')
@@ -95,9 +123,15 @@ async function alternate() {
   await press('Backspace')
   assert.ok(await key('FINISH').isDisabled())
   await scene('shop')
-  await page.keyboard.type('ml')
-  await nameIs('ML')
+  await page.keyboard.type('mli')
+  await nameIs('MLI')
+  await page.locator('#about').click()
+  await about.waitFor()
+  await press('i')
+  await about.waitFor({state:'hidden'})
+  await nameIs('MLI')
   assert.equal(await page.getAttribute('#mute', 'aria-pressed'), 'false')
+  await press('Backspace')
   await press('Backspace')
   await press('Backspace')
   await page.keyboard.type('rfwad')
@@ -138,6 +172,9 @@ async function alternate() {
   await through('country', 'flag', 'levels')
   await down('Space')
   await scene('grid')
+  assert.deepEqual(await page.evaluate(() => window.themes), [88, 74])
+  page.off('request', record)
+  assert.equal(sounds.length, 29, 'Playback fetched audio again after loading')
   await page.waitForFunction(() => document.querySelector('#driver')?.textContent === 'R')
   await identity('R', 'Canada')
   assert.ok(await page.locator('aside').isHidden())
@@ -152,16 +189,16 @@ async function alternate() {
   await press('Space')
   await page.waitForFunction(() => document.querySelector('[data-nitro="0"]').textContent === '24')
 
-  // Compare against fresh decodes at Chrome's output rate, even for short menu beeps.
+  // Compare against fresh decodes at the preloaded buffers' native sample rate.
   const expected = ['confirm', 'move', 'type', 'launch', 'nitro']
   const played = await page.evaluate(async clips => {
     if (!window.played.length) return []
-    const {context} = window.played[0]
+    const context = new OfflineAudioContext(1, 1, window.played[0].sampleRate)
     const names = []
     for (const {name, file} of clips) {
       const bytes = await (await fetch('./generated/effects/' + file)).arrayBuffer()
       const reference = (await context.decodeAudioData(bytes)).getChannelData(0)
-      if (window.played.some(({buffer}) => {
+      if (window.played.some(buffer => {
         if (buffer.length !== reference.length) return false
         return buffer.getChannelData(0).every((v, i) => v === reference[i])
       })) names.push(name)
@@ -169,7 +206,7 @@ async function alternate() {
     return names
   }, effects.filter(effect => expected.includes(effect.name)))
   for (const name of expected) assert.ok(played.includes(name), 'Missing NES effect: ' + name)
-  console.log('Passed pointer, skip, edit, back, alternate identity, key isolation, live launch and NES effects checks.')
+  console.log('Preloading, title and grid cues, pointer, skip, edit, back, key isolation, launch and NES effects passed.')
 }
 
 // Change only the cadence of requestAnimationFrame. The simulation receives
@@ -192,6 +229,10 @@ async function deterministicClock() {
     }
   })
   await page.reload()
+  await page.locator('#start').waitFor()
+  await capture('ready')
+  await page.locator('#start').click()
+  await scene('credits')
   await advance(0)
 }
 
@@ -235,9 +276,29 @@ async function hide(value) {
   await advance(0)
 }
 
+async function readAbout() {
+  await down('i')
+  await down('i') // auto-repeat must leave the page open
+  await up('i')
+  await about.waitFor()
+  await press('j')
+  assert.ok(await jukebox.isHidden())
+  await capture('about', async () => {
+    assert.ok(await about.evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))
+  })
+  await advance(360)
+  await scene('title')
+  await page.locator('#close-about').click()
+  await about.waitFor({state:'hidden'})
+  await advance(0)
+  await scene('title')
+}
+
 async function previewMusic() {
   await page.locator('#music').click()
   await jukebox.waitFor()
+  await press('i')
+  assert.ok(await about.isHidden())
   const tracks = jukebox.locator('.pick')
   assert.equal(await tracks.count(), 19)
   const preview = await jukebox.locator('audio').elementHandle()
@@ -344,6 +405,7 @@ async function opening() {
   await advance(180)
   await scene('title')
   await capture('title')
+  await readAbout()
   await previewMusic()
   await advance(300)
   await scene('players')
@@ -431,6 +493,20 @@ async function race() {
   assert.equal(await page.textContent('[data-lap="0"]'), '1')
   await press('f')
   await capture('race')
+  await page.locator('#about').click()
+  await about.waitFor()
+  await press('r')
+  await press('l')
+  await press('Space')
+  await advance(180)
+  await scene('race')
+  assert.equal(await timer(), '0:01.00')
+  assert.equal(await page.locator('kbd.down').count(), 0)
+  await press('Escape')
+  await about.waitFor({state:'hidden'})
+  await advance(0)
+  assert.ok(await page.locator('#pause').isHidden())
+  assert.equal(await count(), 25)
   await page.locator('#controls [data-levels]').click()
   await scene('levels')
   await advance(180)
@@ -490,6 +566,14 @@ async function race() {
   assert.ok(await page.locator('#pause').isVisible())
   assert.equal(await timer(), '0:13.00')
   assert.equal(await page.textContent('#cash'), '$10,000')
+  await press('i')
+  await about.waitFor()
+  await press('Escape')
+  await about.waitFor({state:'hidden'})
+  await advance(0)
+  await advance(60)
+  assert.ok(await page.locator('#pause').isVisible())
+  assert.equal(await timer(), '0:13.00')
   await press('j')
   await jukebox.waitFor()
   await press('j')
@@ -498,7 +582,7 @@ async function race() {
   await advance(60)
   assert.ok(await page.locator('#pause').isVisible())
   assert.equal(await timer(), '0:13.00')
-  console.log('Jukebox playback, frozen title and race, input isolation and prior pause passed.')
+  console.log('About, jukebox playback, frozen title and race, input isolation and prior pause passed.')
   await press('Escape')
   await advance(0)
   await advance(1020)
@@ -722,6 +806,9 @@ async function progression() {
       }`})
   })
   await page.reload()
+  await page.locator('#start').waitFor()
+  await press('Enter')
+  await scene('credits')
   await advance(0)
   await through('title', 'players', 'shop')
   await page.keyboard.type('josh')

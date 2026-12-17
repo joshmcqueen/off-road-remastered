@@ -1,6 +1,8 @@
 @import '@fontsource/russo-one/latin-400.css';
 @import '@fontsource/barlow-condensed/latin-700.css';
 @import '@fontsource/barlow-condensed/latin-800.css';
+@import './about.css';
+@import './loading.css';
 :root {
   color-scheme: dark;
   --night: #10131f;
@@ -133,9 +135,10 @@ body[data-scene="grid"] #play, body[data-scene="race"] #play { visibility: visib
 #mute svg { width: 46%; vertical-align: middle }
 #mute:is(:hover,:focus-visible) { opacity: 1; color: var(--gold) }
 #mute[aria-pressed=true] .sound, #mute[aria-pressed=false] .silent { display: none }
-#music {
+#about { left: .5vw }
+#music { right: calc(.5vw + max(5.3vh, 32px)) }
+#about, #music {
   position: fixed;
-  right: calc(.5vw + max(5.3vh, 32px));
   bottom: 0;
   height: max(5.3vh, 32px);
   display: flex;
@@ -151,26 +154,27 @@ body[data-scene="grid"] #play, body[data-scene="race"] #play { visibility: visib
   filter: drop-shadow(0 1px 2px #000);
   cursor: pointer;
 }
-#music svg { width: 1.1em; color: var(--gold) }
-#music kbd { margin: 0 }
-#music:is(:hover,:focus-visible) { color: var(--gold) }
-body[data-scene="shop"] #music kbd { display: none }
-body[data-scene="title"] :is(#music, #mute) {
+:is(#about, #music) svg { width: 1.1em; color: var(--gold) }
+:is(#about, #music) kbd { margin: 0 }
+:is(#about, #music):is(:hover,:focus-visible) { color: var(--gold) }
+body[data-scene="shop"] :is(#about, #music) kbd { display: none }
+body[data-scene="title"] :is(#about, #music, #mute) {
   bottom: .7vw;
   background: #080e26e8;
   filter: none;
   opacity: 1;
 }
+body[data-scene="title"] #about { border-radius: .45em }
 body[data-scene="title"] #music { border-radius: .45em 0 0 .45em }
 body[data-scene="title"] #mute { border-radius: 0 .45em .45em 0 }
 @media (max-width: 900px), (max-aspect-ratio: 5/4) {
-  #music span, #music kbd { display: none }
-  #music { width: max(5.3vh, 32px); justify-content: center; padding: 0 }
-  #music svg { width: 46% }
+  :is(#about, #music) :is(span, kbd) { display: none }
+  #about, #music { width: max(5.3vh, 32px); justify-content: center; padding: 0 }
+  :is(#about, #music) svg { width: 46% }
 }
 #error { z-index: 2; background: #181824; padding: 1em }
 @media (max-aspect-ratio: 1) {
-  footer { padding-right: max(11vh, 70px) }
+  footer { padding-left: max(5.5vh, 35px); padding-right: max(11vh, 70px) }
 }
 @media (prefers-reduced-motion: reduce) {
   #scene *, #scene *::before, #scene *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important }

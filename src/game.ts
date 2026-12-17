@@ -2,6 +2,7 @@ import { GameAudio } from './audio.ts'
 import { Controls, FixedClock } from './controls.ts'
 import { Hud } from './hud.ts'
 import { createJukebox } from './jukebox.ts'
+import { preload } from './loading.ts'
 import type { Scene } from './music.ts'
 import { Opening } from './opening.ts'
 import { step } from './physics.ts'
@@ -21,6 +22,8 @@ const pause = element('#pause')
 const pauseLabel = element('#pause-label')
 const mute = element('#mute')
 const music = element('#music')
+const about = element('#about')
+const aboutDialog = document.querySelector<HTMLDialogElement>('#about-game')!
 const keycaps = new Map([...document.querySelectorAll('kbd[data-code]')].map(el => [el.getAttribute('data-code'), el]))
 
 function diagnostics(s: State, fps: number, { world, nearestWall }: Circuit) {
@@ -44,12 +47,19 @@ function diagnostics(s: State, fps: number, { world, nearestWall }: Circuit) {
 }
 
 // Only the isolated Playwright replay entry point supplies solo=true.
-export function start(solo = false) {
+export async function start(solo = false) {
   const clock = new FixedClock()
   const controls = new Controls()
   const audio = new GameAudio()
   const jukebox = createJukebox(setMuted)
-  const { dialog } = jukebox
+  const pages = [
+    { code: 'KeyJ', button: music, back: element('#close-music'), ...jukebox },
+    {
+      code: 'KeyI', button: about, back: element('#close-about'), dialog: aboutDialog,
+      show: () => aboutDialog.showModal(), hide: () => aboutDialog.close(),
+    },
+  ]
+  const activePage = () => pages.find(page => page.dialog.open)
   let frozen: Animation[] = []
   const opening = new Opening()
   const { setup } = opening
@@ -61,6 +71,7 @@ export function start(solo = false) {
   let lastFrame: number | undefined
   let fps = 60
   let paused = false, debug = false, redraw = true, muted = false
+  let requestStart: (() => void) | undefined
 
   function prewarm() {
     if (view) return
@@ -86,7 +97,7 @@ export function start(solo = false) {
     lastFrame = undefined
     redraw = true
     clearInput()
-    audio.suspend(paused || setup.holdingRace || dialog.open || document.hidden)
+    audio.suspend(paused || setup.holdingRace || !!activePage() || document.hidden)
   }
 
   function setPaused(value: boolean) {
@@ -99,6 +110,7 @@ export function start(solo = false) {
   function scene(name: Scene) {
     document.body.dataset.scene = name
     music.title = name === 'shop' ? 'Original NES soundtrack' : 'Original NES soundtrack (J)'
+    about.title = name === 'shop' ? 'About Offroad Remastered' : 'About Offroad Remastered (I)'
     const winner = setup.session.result?.order[0]
     audio.setScene(name, winner === 0 ? setup.country : undefined, setup.session.course)
   }
@@ -139,6 +151,13 @@ export function start(solo = false) {
   }
 
   function menuAction(action: string | Element) {
+    if (requestStart) {
+      if (typeof action !== 'string' || action === 'Enter' || action === ' ') {
+        audio.unlock()
+        requestStart()
+      }
+      return
+    }
     const before = setup.scene
     const held = setup.holdingRace
     const cue = typeof action === 'string' ? setup.press(action) : opening.click(action)
@@ -157,16 +176,15 @@ export function start(solo = false) {
     mute.ariaLabel = mute.title = muted ? 'Unmute sound' : 'Mute sound'
     audio.mute(muted)
     jukebox.mute(muted)
-    if (!muted && !dialog.open) audio.unlock()
+    if (!muted && !activePage()) audio.unlock()
     mute.blur()
   }
 
-  // Keep the player's manual pause independent of the modal. The game audio
-  // context holds its exact position while the jukebox uses its own clock.
-  function toggleMusic() {
-    if (dialog.open) {
-      jukebox.hide()
-      music.blur()
+  // The game clock and audio stop behind either page, independently of manual pause.
+  function togglePage(page: typeof pages[number]) {
+    if (page.dialog.open) {
+      page.hide()
+      page.button.blur()
       for (const anim of frozen) anim.play()
       frozen = []
       resetTime()
@@ -174,7 +192,7 @@ export function start(solo = false) {
     } else {
       frozen = document.getAnimations().filter(a => a.playState === 'running')
       for (const anim of frozen) anim.pause()
-      jukebox.show()
+      page.show()
       resetTime()
     }
   }
@@ -189,19 +207,21 @@ export function start(solo = false) {
       keycaps.get(code)?.classList.remove('down')
       return
     }
-    if (event.target instanceof Element && event.target.matches('#mute, #music, [data-levels], [data-back], [data-confirm]')
+    if (event.target instanceof Element && event.target.matches('#mute, [aria-haspopup="dialog"], [data-levels], [data-back], [data-confirm]')
         && (key === 'Enter' || key === ' ')) return
-    if ((code === 'KeyJ' && (dialog.open || setup.scene !== 'shop')) || (dialog.open && code === 'Escape')) {
+    const active = activePage()
+    const shortcut = code === 'Escape' ? active : pages.find(page => page.code === code)
+    if (shortcut && (active ? active === shortcut : setup.scene !== 'shop')) {
       event.preventDefault()
-      if (!repeat) toggleMusic()
+      if (!repeat) togglePage(shortcut)
       return
     }
-    if (code === 'KeyM' && (dialog.open || setup.scene !== 'shop')) {
+    if (code === 'KeyM' && (active || setup.scene !== 'shop')) {
       if (!repeat) setMuted(!muted)
       return
     }
-    if (dialog.open) return
-    if (!repeat) audio.unlock()
+    if (active) return
+    if (!repeat && !requestStart) audio.unlock()
     if (code === 'KeyL' && setup.scene !== 'shop') {
       event.preventDefault()
       if (!repeat && !solo) menuAction('l')
@@ -250,7 +270,7 @@ export function start(solo = false) {
   function frame(now: number) {
     const elapsed = lastFrame === undefined ? 0 : Math.max(0, now - lastFrame)
     lastFrame = now
-    if (!document.hidden && !dialog.open) {
+    if (!document.hidden && !activePage()) {
       if (setup.scene !== 'grid') {
         if (setup.scene === 'finish' || setup.scene === 'timeout') {
           view!.render(race, 0, false, 120 - setup.remaining * .06)
@@ -283,15 +303,18 @@ export function start(solo = false) {
     jukebox.visibility()
   })
   window.addEventListener('pointerdown', event => {
-    if (!dialog.open && !mute.contains(event.target as Node) && !music.contains(event.target as Node)) audio.unlock()
+    if (requestStart || activePage()) return
+    if (event.target instanceof Element && !event.target.closest('#mute, [aria-haspopup="dialog"]')) audio.unlock()
   })
   mute.addEventListener('click', () => setMuted(!muted))
-  music.addEventListener('click', toggleMusic)
-  element('#close-music').addEventListener('click', toggleMusic)
-  dialog.addEventListener('cancel', event => {
-    event.preventDefault()
-    toggleMusic()
-  })
+  for (const page of pages) {
+    page.button.addEventListener('click', () => togglePage(page))
+    page.back.addEventListener('click', () => togglePage(page))
+    page.dialog.addEventListener('cancel', event => {
+      event.preventDefault()
+      togglePage(page)
+    })
+  }
   element('#scene').addEventListener('click', event => {
     if (event.target instanceof Element) menuAction(event.target)
   })
@@ -301,14 +324,19 @@ export function start(solo = false) {
     }
   })
 
-  if (solo) setup.scene = 'grid'
+  if (solo) {
+    setup.scene = 'grid'
+  } else {
+    // A click during loading counts. Never spend a credit or title tick waiting
+    // for the network or for the gesture that enables browser audio.
+    const gesture = new Promise<void>(resolve => { requestStart = resolve })
+    await preload(audio)
+    prewarm()
+    element('#load-status').hidden = true
+    element('#start').hidden = false
+    await gesture
+    requestStart = undefined
+  }
   showCard()
   requestAnimationFrame(frame)
-  // Fetch the painted layers during the credits. Compile the stadium after
-  // the first fade, or synchronously if the player skips straight to the grid.
-  if (!solo) {
-    const art = import.meta.glob<string>('./art/*.webp', { eager: true, query: '?url', import: 'default' })
-    for (const url of Object.values(art)) new Image().src = url
-    window.setTimeout(prewarm, 400)
-  }
 }

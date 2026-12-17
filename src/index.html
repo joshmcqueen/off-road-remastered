@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="/flag.svg">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body data-scene="loading">
   <main id="play">
     <canvas aria-label="Dirt stadium. Drive the pink truck." aria-describedby="controls"></canvas>
     <header id="hud"></header>
@@ -30,7 +30,38 @@
     </div>
     <aside hidden><b>Physics &nbsp;/&nbsp; 60 Hz</b><pre></pre><span>+ &nbsp;Truck center &nbsp;·&nbsp; Wall limits</span></aside>
   </main>
-  <section id="scene" aria-label="Race setup" aria-live="polite"></section>
+  <section id="scene" aria-label="Race setup" aria-live="polite">
+    <div id="loading">
+      <img src="/art/title-driver.webp" alt="" fetchpriority="high">
+      <h1>Offroad <span>Remastered</span></h1>
+      <div class="version">Version __GAME_VERSION__</div>
+      <div id="load-status">
+        <label for="load-progress">Loading</label>
+        <progress id="load-progress" value="0"></progress>
+      </div>
+      <button type="button" id="start" hidden>Press Enter or click to start</button>
+    </div>
+  </section>
+  <button type="button" id="about" aria-label="About Offroad Remastered" aria-haspopup="dialog" aria-controls="about-game" title="About Offroad Remastered (I)">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/>
+      <circle cx="12" cy="7.5" r="1.6"/>
+      <path d="M10.5 11h3v7h-3z"/>
+    </svg>
+    <span>About</span><kbd>I</kbd>
+  </button>
+  <dialog id="about-game" aria-labelledby="about-title">
+    <div class="about-bar">
+      <span>About · v__GAME_VERSION__</span>
+      <button type="button" id="close-about"><kbd>Esc</kbd> Back to game</button>
+    </div>
+    <h1 id="about-title" tabindex="-1" autofocus>Offroad <span>Remastered</span></h1>
+    <p>I wanted to feel like a kid again, picking the next course and bouncing off three other trucks in the first turn.</p>
+    <p>I took a few liberties with the original. I fixed bugs and rounded off the corners so you don’t get stuck on walls. The <strong>janky controls</strong> stayed. They’re half the fun.</p>
+    <p>I still can’t believe I built this whole game in a day or two of tinkering with <strong>Astra 6.3</strong>. It studied the code in the original NES and SNES ROMs for reference. I had up to 20 sub-agents working at once.</p>
+    <p>OpenAI’s Sunburst and Flare generated the new art. Codex Sites hosts the game.</p>
+    <p>Big thanks to <strong>OpenAI</strong> for the model inference and tools behind this tech demo.</p>
+  </dialog>
   <button type="button" id="mute" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
     <svg viewBox="0 0 28 24" aria-hidden="true">
       <path d="M2 8H7L14 2V22L7 16H2Z" fill="currentColor"/>

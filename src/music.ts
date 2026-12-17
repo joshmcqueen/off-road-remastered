@@ -1,3 +1,4 @@
+import { AudioBuffers } from './audioBuffers.ts'
 import { nesCourses, type Course } from './courses.ts'
 import catalog from './generated/music.json' with { type: 'json' }
 import { countries, type Card } from './setup.ts'
@@ -14,7 +15,7 @@ const rivalWin = tracks.find(t => t.id === 0x10)!
 
 /** Game music shares the game's clock. The jukebox uses its own media element. */
 export class Score {
-  private buffers = new Map<Track, Promise<AudioBuffer>>()
+  private readonly buffers: AudioBuffers
   private current?: Track
   private playing?: { source: AudioBufferSourceNode, gain: AudioParam }
   private generation = 0
@@ -22,22 +23,10 @@ export class Score {
   private readonly context: AudioContext
   private readonly output: AudioNode
 
-  constructor(context: AudioContext, output: AudioNode) {
+  constructor(context: AudioContext, output: AudioNode, buffers = new AudioBuffers()) {
     this.context = context
     this.output = output
-  }
-
-  private load(track: Track) {
-    let pending = this.buffers.get(track)
-    if (!pending) {
-      pending = fetch(track.url).then(response => {
-        if (!response.ok) throw new Error(`Missing soundtrack file: ${track.file}`)
-        return response.arrayBuffer()
-      }).then(bytes => this.context.decodeAudioData(bytes))
-      this.buffers.set(track, pending)
-      pending.catch(() => this.buffers.delete(track))
-    }
-    return pending
+    this.buffers = buffers
   }
 
   scene(scene: Scene, winnerCountry?: number, course: Course = nesCourses[0]) {
@@ -57,7 +46,7 @@ export class Score {
       this.playing = undefined
     }
     if (!track) return
-    this.load(track).then(buffer => {
+    this.buffers.load(track.url, this.context).then(buffer => {
       // A quick skip or restart may have happened during fetch/decode.
       if (generation !== this.generation) return
       const source = this.context.createBufferSource()

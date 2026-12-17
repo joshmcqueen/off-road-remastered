@@ -6,6 +6,7 @@ The first playable version is Git commit `fc0cde8`. Its [screenshot of Fandango]
 
 | Goal | Start here | Also check |
 | --- | --- | --- |
+| Change the loading screen or About | [index.html](../src/index.html), [loading.css](../src/loading.css), [about.css](../src/about.css) | [Startup assets](../src/loading.ts), [game input and pause](../src/game.ts). Vite inserts the version from `package.json` into both screens. |
 | Change a card or setup input | [setup.ts](../src/setup.ts), [opening.ts](../src/opening.ts) | The art modules and matching CSS for [credits](../src/credits.ts), [title](../src/title.ts), [players](../src/cards.ts), [shop](../src/shop.ts) and [country](../src/country.ts) |
 | Change Level Select | [menus.ts](../src/menus.ts), [courses.ts](../src/courses.ts) | [Session](../src/session.ts) tracks the current course. [Garage](../src/garage.ts) draws the header. [course-art.mjs](../scripts/course-art.mjs) generates the previews. |
 | Change a driving key or update the HUD | [game.ts](../src/game.ts), [index.html](../src/index.html), [hud.ts](../src/hud.ts) | [controls.ts](../src/controls.ts), [style.css](../src/style.css), [hud.css](../src/hud.css) and the browser test's DOM selectors |
@@ -16,9 +17,11 @@ The first playable version is Git commit `fc0cde8`. Its [screenshot of Fandango]
 | Change the truck, suspension, jets or shadow | [truck.ts](../src/truck.ts), [suspension.ts](../src/suspension.ts) | The nose points along local −X. [dust.ts](../src/dust.ts) uses wheel positions and landing strength. |
 | Change framing, lighting or scenery | [renderer.ts](../src/renderer.ts), [stadium.ts](../src/stadium.ts), [trackTexture.ts](../src/trackTexture.ts) | [pennants.ts](../src/pennants.ts) animates the blue course markers. [trackside.ts](../src/trackside.ts) animates the starter and bag. |
 
-## From credits to the starting flag
+## From loading to the starting flag
 
-The local recording supplied framing, palette and timing references. The illustrations in [src/art](../src/art/) are redrawn layers. SVG, HTML and CSS supply lettering, flags, the controls and animation. The 4:3 composition remains centered. Extra width reveals more of the title and the garage wings. The browser fetches the artwork and prepares the stadium while the opening plays. Neither the recording nor the reference screenshot is a runtime asset.
+The initial HTML shows Ivan’s portrait while [loading.ts](../src/loading.ts) loads the fonts and decodes the illustrated layers, 24 course images and game audio. The bar counts completed assets. The game draws the first stadium offscreen and waits for Enter, Space or a click before starting the credits. An early start gesture counts once, even if the last course theme is still loading. The solo replay bypasses this screen.
+
+The local recording supplied framing, palette and timing references. The illustrations in [src/art](../src/art/) are redrawn layers. SVG, HTML and CSS supply lettering, flags, the controls and animation. The 4:3 composition remains centered. Extra width reveals more of the title and the garage wings. Neither the recording nor the reference screenshot is a runtime asset.
 
 The credits last 3.6 seconds and the title lasts 4.7 seconds. Player selection, name entry and country selection wait for input. The shop accepts one to four letters A–Z and converts typed letters to uppercase. Finishing a name replaces the alphabet for 1.2 seconds while the mechanics keep working. Locking a country shows its flag for one second, then opens Level Select. Confirming a course goes straight to the grid. Each fresh confirmation skips at most one timed card. Hidden tabs accrue no time.
 
@@ -26,7 +29,7 @@ Level Select groups eight NES courses, sixteen SNES courses and an empty Custom 
 
 Opening Level Select with L during play keeps the current race and seed alive. Setup remembers the interrupted screen and its elapsed time. The game suspends the simulation and audio, clears driving input and preserves the manual pause flag. Back bypasses grid creation and music changes. A confirmed track starts a new race with a fresh seed, even on the same track. The shop shares the picker’s menu music and retains its selected part and purchases on Back.
 
-`GameAudio` creates its Web Audio mixer on a user gesture. The score plays the original mono renders through the master gain. The limiter handles the rendered effects and the synthesized motor, whose pitch responds to speed, throttle and flight. Hiding the game or pausing suspends the audio clock.
+`GameAudio` decodes all 19 tracks and the 10 effects used in play at 48 kHz in an offline context. The two reference effects stay out of the preload. [AudioBuffers](../src/audioBuffers.ts) shares each decode by URL with the score and effects. Failed loads leave the cache so playback can retry. The live Web Audio mixer starts on a user gesture. The score plays through the master gain. The limiter handles the rendered effects and the synthesized motor, whose pitch responds to speed, throttle and flight.
 
 ## NES sound effects
 
@@ -54,7 +57,7 @@ The local extractor boots the verified ROM in JSNES, then executes the bank 3 AP
 
 Each looped WAV contains the intro, two passes and a two-second listening fade. Measure sample offsets when the tempo accumulator carries. Fandango's intro is 256 score ticks and each pass is 768 ticks. At 48 kHz its game loop runs from sample 493,589 to 3,456,726, before the fade. The ten one-shots retain their natural endings. Each cache check hashes both PCM WAV and metadata against the approved listening copy. The Node renderer and cartridge remain outside the browser bundle.
 
-The modal player suspends the game context and freezes setup, inputs, animations and race time separately from the manual pause flag. An HTML audio element plays previews on its own clock. Closing stops preview playback before resuming the prior state. Tab hiding also pauses an active preview. The player and game use the same generated files, independent of the standalone listening page.
+About and the soundtrack player share the same pause behavior. Opening either stops the game audio clock, setup timers, animations and race time, clears held controls and preserves the manual pause flag. Only one dialog can be open. An HTML audio element plays music previews on its own clock. Closing the player stops preview playback before resuming the prior state. Hiding the tab suspends both game audio and any active preview.
 
 ## From key press to frame
 

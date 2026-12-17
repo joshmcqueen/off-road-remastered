@@ -1,6 +1,7 @@
 import type { Course } from './courses.ts'
-import { Effects, type Effect } from './effects.ts'
-import { Score, type Scene } from './music.ts'
+import { AudioBuffers } from './audioBuffers.ts'
+import { clips, Effects, type Effect } from './effects.ts'
+import { Score, tracks, type Scene } from './music.ts'
 import type { Race } from './race.ts'
 import type { Cue } from './setup.ts'
 import type { State } from './types.ts'
@@ -36,11 +37,13 @@ class Mixer {
   private context = new AudioContext({ latencyHint: 'interactive' })
   private master = this.context.createGain()
   private limiter = this.context.createDynamicsCompressor()
-  private score = new Score(this.context, this.master)
+  private score: Score
   private motor = engine(this.context, this.limiter)
-  readonly effects = new Effects(this.context, this.limiter)
+  readonly effects: Effects
 
-  constructor(muted = false) {
+  constructor(buffers: AudioBuffers, muted: boolean) {
+    this.score = new Score(this.context, this.master, buffers)
+    this.effects = new Effects(this.context, this.limiter, buffers)
     // Leave headroom for the motor, two pulse voices and the noise channel.
     const limiter = this.limiter
     limiter.threshold.value = -9
@@ -78,8 +81,9 @@ class Mixer {
   }
 }
 
-/** Constructing this facade is silent. Only a gesture may create a context. */
+/** Decode silently at the WAVs' native rate. Only a gesture starts the live mixer. */
 export class GameAudio {
+  private readonly buffers = new AudioBuffers()
   private mixer?: Mixer
   private scene: Scene = 'credits'
   private muted = false
@@ -92,11 +96,21 @@ export class GameAudio {
   private airborne = false
   private unavailable = false
 
+  preload() {
+    try {
+      const decoder = new OfflineAudioContext(1, 1, 48000)
+      return [...tracks, ...clips].map(({url}) => this.buffers.load(url, decoder))
+    } catch {
+      // Browsers without offline decoding can still load cues on first use.
+      return []
+    }
+  }
+
   unlock() {
     if (this.unavailable) return
     try {
       if (!this.mixer) {
-        this.mixer = new Mixer(this.muted)
+        this.mixer = new Mixer(this.buffers, this.muted)
         this.mixer.scene(this.scene, this.winnerCountry, this.course)
       }
       this.mixer.suspend(this.paused)

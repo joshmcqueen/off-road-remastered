@@ -1,3 +1,4 @@
+import { AudioBuffers } from './audioBuffers.ts'
 import catalog from './generated/effects.json' with { type: 'json' }
 
 // The NES driver can interrupt a voice without affecting the other channels.
@@ -17,7 +18,7 @@ interface Voice {
   gain?: AudioParam
 }
 
-const clips = catalog.map(clip => ({
+export const clips = catalog.filter(clip => clip.name in channels).map(clip => ({
   ...clip,
   url: new URL(`./generated/effects/${clip.file}`, import.meta.url).href,
 }))
@@ -25,30 +26,16 @@ const clips = catalog.map(clip => ({
 /** Small, one-shot NES renders. The engine and score use separate voices. */
 export class Effects {
   private active = new Set<Voice>()
-  private buffers = new Map<string, Promise<AudioBuffer | undefined>>()
+  private readonly buffers: AudioBuffers
   private readonly context: AudioContext
   private readonly output: AudioNode
 
-  constructor(context: AudioContext, output: AudioNode) {
+  constructor(context: AudioContext, output: AudioNode, buffers = new AudioBuffers()) {
     this.context = context
     this.output = output
-    for (const clip of clips) if (clip.name in channels) this.load(clip)
-  }
-
-  private load(clip: typeof clips[number]) {
-    let pending = this.buffers.get(clip.name)
-    if (!pending) {
-      pending = fetch(clip.url).then(response => {
-        if (!response.ok) throw new Error(`Missing effect: ${clip.file}`)
-        return response.arrayBuffer()
-      }).then(bytes => this.context.decodeAudioData(bytes)).catch(error => {
-        this.buffers.delete(clip.name)
-        console.warn('Unable to play effect', clip.name, error)
-        return undefined
-      })
-      this.buffers.set(clip.name, pending)
-    }
-    return pending
+    this.buffers = buffers
+    // Warm the short effects here too if offline decoding was unavailable.
+    for (const clip of clips) buffers.load(clip.url, context)
   }
 
   private stop(voice: Voice) {
@@ -80,9 +67,9 @@ export class Effects {
     const clip = clips.find(c => c.name === (name === 'hit' ? 'land' : name))!
     const voice: Voice = { name, until: Infinity }
     this.active.add(voice)
-    this.load(clip).then(buffer => {
+    this.buffers.load(clip.url, this.context).then(buffer => {
       if (!this.active.has(voice)) return
-      if (!buffer || this.context.currentTime - now > 0.2) {
+      if (this.context.currentTime - now > 0.2) {
         this.active.delete(voice)
         return
       }
@@ -96,6 +83,9 @@ export class Effects {
       voice.until = this.context.currentTime + clip.frames / 60
       source.onended = () => this.active.delete(voice)
       source.start()
+    }).catch(error => {
+      this.active.delete(voice)
+      console.warn('Unable to play effect', clip.name, error)
     })
   }
 }

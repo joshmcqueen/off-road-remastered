@@ -2,10 +2,29 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { GameAudio } from '../src/audio.ts'
+import { AudioBuffers } from '../src/audioBuffers.ts'
 import { Effects, type Effect } from '../src/effects.ts'
 import { pickupSites } from '../src/track.ts'
 import { createRace } from '../src/race.ts'
 import catalog from '../src/generated/effects.json' with { type: 'json' }
+
+test('a failed preload retries once and playback shares the decoded buffer', async t => {
+  const bank = new AudioBuffers()
+  let attempts = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++attempts === 1) return new Response(null, { status: 503 })
+    return new Response(Uint8Array.of(17))
+  })
+  const decoded = {} as AudioBuffer
+  const offline = { decodeAudioData: async () => decoded } as unknown as OfflineAudioContext
+  const live = { decodeAudioData: () => assert.fail('Redundant live decode') } as unknown as AudioContext
+  await assert.rejects(bank.load('title.wav', offline), /Missing sound/)
+  const retry = bank.load('title.wav', offline)
+  assert.equal(bank.load('title.wav', live), retry)
+  assert.equal(await retry, decoded)
+  assert.equal(await bank.load('title.wav', live), decoded)
+  assert.equal(attempts, 2)
+})
 
 function listen(t: TestContext) {
   const audio = new GameAudio()

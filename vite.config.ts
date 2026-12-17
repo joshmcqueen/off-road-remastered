@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
+import pkg from './package.json' with { type: 'json' }
 
 const localPath = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
 
@@ -16,6 +17,9 @@ export default defineConfig({
     },
   },
   plugins: [{
+    name: 'game-version',
+    transformIndexHtml: html => html.replaceAll('__GAME_VERSION__', pkg.version.replace(/\.0$/, '')),
+  }, {
     name: 'private-media',
     enforce: 'pre',
     configureServer(server) {
