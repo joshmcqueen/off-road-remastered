@@ -1,8 +1,13 @@
 import * as THREE from 'three'
 import { paintBanks } from './bankPaint.ts'
+import { paintBleachers } from './bleachers.ts'
 import type { Circuit } from './circuit.ts'
 import { alignFandangoRails } from './fandangoRails.ts'
+import { alignNesRails } from './nesRails.ts'
+import { paintNesTerrain } from './nesTerrain.ts'
 import { paintTerrain } from './terrainPaint.ts'
+import { starterFace } from './trackProps.ts'
+import { paintSignBases, paintSigns } from './trackSigns.ts'
 import { visualElevation } from './visualElevation.ts'
 
 const width = 256, height = 192, size = width * height
@@ -77,9 +82,13 @@ function endcaps(id: string, rail: Float32Array, red: Float32Array) {
     }
     panel(0, 31,74, 25,81, 25,84, 32,90)
     for (const y of [26, 122]) panel(0, 205,y, 205,y+3, 199,y+15)
-    panel(0, 154,137, 165,136)
-    panel(1, 168,137, 183,138)
   } else if (id === 'snes-blaster') {
+    // The washboard cuts through the lower two rows of the striped rail.
+    const start = 103 * width + 168
+    for (const i of [start + width, start + width * 2]) {
+      rail.fill(1, i, i + 38)
+      red.copyWithin(i, start, start + 38)
+    }
     panel(0, 42,90, 38,95, 38,99, 41,102)
     panel(0, 205,46, 199,58)
     panel(0, 194,137, 185,154, 173,154)
@@ -94,7 +103,7 @@ function endcaps(id: string, rail: Float32Array, red: Float32Array) {
 function finish(rgb: Uint32Array, circuit: Circuit) {
   const { x, y } = circuit.stripe, nes = circuit.course.platform === 'nes'
   const center = y - circuit.elevation(x, y) - circuit.imageTop
-  const dark = nes ? 0 : 0x390800, light = nes ? 0xf8f8f8 : 0xefefce
+  const dark = nes ? 0 : 0x390800
   let top = 0, bottom = 0, sum = 0
   for (let row = Math.round(center) - 20; row < Math.min(height, center + 20); row++) {
     const start = Math.round(x - (row - center) * .5) - 7
@@ -102,7 +111,8 @@ function finish(rgb: Uint32Array, circuit: Circuit) {
     for (let col = start; col < start + 15; col++) {
       const pixel = rgb[row * width + col]
       if (pixel === dark) black++
-      else if (pixel === light) white++
+      // The top few checks sit in the shadow of the rail on SNES.
+      else if (ivory.has(pixel)) white++
       else continue
       left = Math.min(col, left)
       right = col
@@ -121,7 +131,6 @@ function layers(data: Uint8ClampedArray, circuit: Circuit) {
   const rgb = new Uint32Array(size)
   const soil = new Float32Array(size), water = new Float32Array(size)
   const rail = new Float32Array(size), red = new Float32Array(size)
-  const detail = new Uint8Array(size)
   for (let i = 0; i < size; i++) rgb[i] = data[4 * i] << 16 | data[4 * i + 1] << 8 | data[4 * i + 2]
   const gate = finish(rgb, circuit)
   for (let i = 0; i < size; i++) {
@@ -136,21 +145,36 @@ function layers(data: Uint8ClampedArray, circuit: Circuit) {
     if (scarlet.has(c) || (nes && c === 0x5f0000 && nesRail(rgb, i))) red[i] = rail[i] = 1
     else if (ivory.has(c)) rail[i] = 1
     else if (lake.has(c)) water[i] = 1
-    // Keep the sponsor lettering on a continuous board. Otherwise each
-    // letter would cut a hole in the panel and receive its own bevel.
-    else if (!clay.has(c)) detail[i] = rail[i] = 1
   }
   endcaps(circuit.course.id, rail, red)
   if (circuit.classic) alignFandangoRails(rail, red)
+  else if (nes) alignNesRails(circuit.course.id, rail, red)
+
+  // Replace the baked ladder with solid backing for the steel rungs.
+  const { x, row, drop } = starterFace(circuit)
+  for (let y = row + (nes ? 3 : 2); y < row + drop; y++) {
+    const start = y * width + x - (nes ? 9 : 3), end = start + (nes ? 16 : 6)
+    rail.fill(1, start, end)
+    red.fill(nes ? 1 : 0, start, end)
+  }
   // The NES art approximates gradients by alternating bright and dark dots.
   const diffuse = smooth(soil)
   for (let i = 0; i < size; i++) soil[i] += (diffuse[i] - soil[i]) * (nes ? .88 : .48)
+  if (nes && !circuit.classic) {
+    const soft = smooth(diffuse)
+    for (let i = 0; i < size; i++) soil[i] += (soft[i] - soil[i]) * .54
+  }
   const wall = smooth(rail), shade = smooth(smooth(wall))
+  // Measure down broad retaining walls to darken their lower panels.
+  // Narrow upright rails have open ground beside them on at least one side.
+  const face = new Float32Array(size)
   for (let i = 0; i < size; i++) {
     soil[i] -= 49 * shade[Math.max(0, i - width)] + 23 * shade[i]
+    if (!circuit.classic && i % width >= 3 && i % width < width - 3 &&
+      rail[i] && rail[i - 3] && rail[i + 3]) face[i] = i < width ? 1 : face[i - width] + 1
   }
   const pond = smooth(water)
-  return { soil, wall, stripe: smooth(red), pond: nes ? smooth(pond) : pond, detail, gate }
+  return { soil, wall, stripe: smooth(red), face: smooth(smooth(face)), pond: nes ? smooth(pond) : pond, gate }
 }
 
 function sample(field: Float32Array, i: number, x: number, y: number) {
@@ -218,19 +242,22 @@ function tireWear(ctx: CanvasRenderingContext2D, circuit: Circuit) {
   return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data
 }
 
-// The suspension samples Fandango's rock and washboard footprints in
-// world XY. Paint there too, then look up the visible deck for each pixel.
-function fandangoTerrain(ctx: CanvasRenderingContext2D, circuit: Circuit) {
+function nesTerrain(ctx: CanvasRenderingContext2D, circuit: Circuit) {
   const top = 80
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   ctx.save()
   ctx.scale(scale, scale)
-  ctx.translate(0, -top)
-  let seed = 42
-  paintTerrain(ctx, () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296))
+  if (circuit.classic) {
+    // The suspension samples Fandango's stones and washboard in world
+    // XY. Project them onto the visible deck. Other maps use image rows.
+    ctx.translate(0, -top)
+    let seed = 42
+    paintTerrain(ctx, () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296))
+  } else paintNesTerrain(ctx, circuit.course.id)
   ctx.strokeStyle = '#fff4d7a8'
   ctx.lineWidth = .5
-  for (const { x, y } of circuit.startingGrid) {
+  for (const { x, y: depth } of circuit.startingGrid) {
+    const y = circuit.classic ? depth : depth - circuit.imageTop - circuit.elevation(x, depth)
     ctx.beginPath()
     ctx.moveTo(x - 5, y - 4.5)
     ctx.lineTo(x - 7.5, y - 4.5)
@@ -240,6 +267,7 @@ function fandangoTerrain(ctx: CanvasRenderingContext2D, circuit: Circuit) {
   }
   ctx.restore()
   const paint = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data
+  if (!circuit.classic) return { paint }
   const shift = new Float32Array(size), road = new Float32Array(size)
   for (let row = 0; row < height; row++) for (let x = 0; x < width; x++) {
     const i = row * width + x
@@ -256,10 +284,11 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
   canvas.height = height * scale
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.drawImage(image, 0, 0)
+  paintSignBases(ctx, circuit.course.id)
   const src = ctx.getImageData(0, 0, width, height).data
-  const { soil, wall, stripe, pond, detail, gate } = layers(src, circuit)
+  const { soil, wall, stripe, face, pond, gate } = layers(src, circuit)
   const wear = tireWear(ctx, circuit)
-  const terrain = circuit.classic ? fandangoTerrain(ctx, circuit) : undefined
+  const terrain = circuit.course.platform === 'nes' ? nesTerrain(ctx, circuit) : undefined
   const output = ctx.createImageData(canvas.width, canvas.height)
   const pixels = output.data
   for (let y = 0; y < canvas.height; y++) {
@@ -268,16 +297,6 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
     for (let x = 0; x < stride; x++) {
       const u = Math.max(0, Math.min(width - 1.001, (x + .5) / scale - .5))
       const i = row + Math.floor(u), fx = u % 1, p = 4 * (x + y * stride)
-      const nearest = Math.round(u) + Math.round(v) * width
-      if (detail[nearest]) {
-        const q = nearest * 4
-        pixels[p] = src[q]
-        pixels[p + 1] = src[q + 1]
-        pixels[p + 2] = src[q + 2]
-        pixels[p + 3] = 255
-        continue
-      }
-
       const d = (x & 255) | ((y & 255) << 8)
       const fleck = dust[d]
       // Slightly erode the clay edges without perturbing any painted line.
@@ -285,10 +304,10 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
       const light = sample(soil, i, sx, sy) + fleck + wear[p] - 128
       let r = light, g = light * .69 - 36, b = light * .39 - 19
       if (terrain) {
-        const offset = Math.round(sample(terrain.shift, i, fx, fy))
+        const offset = terrain.shift ? Math.round(sample(terrain.shift, i, fx, fy)) : 0
         const q = p + offset * stride * 4
         if (terrain.paint[q + 3]) {
-          const alpha = terrain.paint[q + 3] / 255 * sample(terrain.road, i, fx, fy)
+          const alpha = terrain.paint[q + 3] / 255 * (terrain.road ? sample(terrain.road, i, fx, fy) : 1)
           const grit = fleck * .67 + wear[p] - 128
           r += (terrain.paint[q] + grit - r) * alpha
           g += (terrain.paint[q + 1] + grit * .69 - g) * alpha
@@ -298,10 +317,18 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
       const depth = sample(pond, i, fx, fy)
       const wet = clamp((depth - .34) * 8)
       if (wet) {
-        const ripple = dust[((x >> 2) & 255) | ((y & 255) << 8)] * .52 + fleck * .12 + (depth - 1) * 96
-        r += (79 + ripple - r) * wet
-        g += (143 + ripple - g) * wet
-        b += (188 + ripple - b) * wet
+        // Broken glints along the wave crests. The far bank casts a
+        // shadow and the nearer, sunlit edge picks up a pale reflection.
+        const far = row ? sample(pond, i - width, fx, fy) : depth
+        const near = row + width * 2 < size ? sample(pond, i + width, fx, fy) : depth
+        const wave = Math.sin(3.1 * v + .54 * Math.sin(.64 * u + .4 * v) + Math.sin(.22 * u - v))
+        const chop = dust[((x >> 2) & 255) | ((y & 255) << 8)]
+        const glint = clamp((wave - .84) * 6) * clamp((chop + 5) / 25)
+        const ripple = chop * .48 + fleck * .09 + 6 * wave + 68 * glint
+          + (far - near) * 46 + (depth - 1) * 64
+        r += (66 + ripple - r) * wet
+        g += (136 + ripple - g) * wet
+        b += (179 + ripple * .85 - b) * wet
       }
       if (v + .5 >= gate.top && v + .5 < gate.bottom) {
         const offset = u + .5 + (v + .5) * .5 - gate.intercept
@@ -325,11 +352,14 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
         let shade = 64 * bevel + fleck * .23 + (bevel > .4 ? 18 : bevel < -.4 ? -40 : -4)
           - (bevel < -.55 && coverage < .63 ? 28 : 0)
         // The raised back straight has a tall retaining wall below its lip.
-        if (terrain && v >= 36 && v < 65) {
-          const face = clamp((v - 36) * 2) * clamp((65 - v) / 6)
+        if (circuit.classic && v >= 36 && v < 65) {
+          const depth = clamp((v - 36) * 2) * clamp((65 - v) / 6)
           const inset = clamp(Math.min(u - 65, 204 - u) / 18)
           const seam = 4 * red * (1 - red)
-          shade -= face * inset * (26 + 1.5 * (v - 36) + 24 * seam)
+          shade -= depth * inset * (26 + 1.5 * (v - 36) + 24 * seam)
+        } else {
+          const drop = sample(face, i, fx, fy)
+          shade -= clamp((drop - 5) * .36) * (15 + Math.min(drop, 28) * 1.45 + 80 * red * (1 - red))
         }
         r += (227 - red * 32 + shade - r) * paint
         g += (211 - red * 184 + shade - g) * paint
@@ -342,6 +372,9 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
     }
   }
   ctx.putImageData(output, 0, 0)
+  ctx.scale(scale, scale)
+  paintSigns(ctx, circuit.course.id)
+  paintBleachers(ctx, circuit.course.id)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   return texture

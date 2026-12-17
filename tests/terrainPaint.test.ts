@@ -1,8 +1,31 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { alignFandangoRails } from '../src/fandangoRails.ts'
+import { alignNesRails } from '../src/nesRails.ts'
 import { banks, boulders, divots, leftDip, leftRise, washboard } from '../src/terrainPaint.ts'
 import { elevation, isDrivable, sampleHeight, world } from '../src/track.ts'
+
+test('NES rail repairs follow the raised rocks and preserve the stripe colors', () => {
+  for (const [id, centers] of [['sidewinder', [111]], ['big-dukes', [87,135,183]]] as const) {
+    const rail = new Float32Array(256 * 192), red = new Float32Array(rail.length)
+    // Only the top row has an unbroken record of the original panels.
+    for (let x = 0; x < 256; x++) red[x] = Math.floor(x / 12) % 2
+    const colors = red.slice(0, 256)
+    alignNesRails(id, rail, red)
+    for (const center of centers) {
+      for (let x = center - 16; x <= center + 16; x++) {
+        let thickness = 0
+        for (let i = x; i < 6 * 256; i += 256) {
+          thickness += rail[i]
+          assert.equal(red[i], colors[x] * rail[i])
+        }
+        assert.ok(thickness >= 2 && thickness <= 6)
+        if (x === center) assert.ok(thickness < 3)
+        if (Math.abs(x - center) === 16) assert.ok(thickness > 5)
+      }
+    }
+  }
+})
 
 test('the projected Fandango rail corrections leave all three approaches open', () => {
   const rail = new Float32Array(256 * 192)

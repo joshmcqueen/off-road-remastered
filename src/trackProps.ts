@@ -29,33 +29,57 @@ function contactShadow(rx: number, ry: number) {
 
 // Both ROMs give a screen-space starter location. The checker deck sits
 // directly over the ladder painted on the near side of the finish stripe.
+export function starterFace(circuit: Circuit) {
+  const { stripe, imageTop, marker } = circuit
+  const nes = circuit.course.platform === 'nes'
+  const x = marker ? marker[0] : stripe.x + stripe.rake * 14
+  const row = marker ? marker[1] + (nes ? 4 : 0) - imageTop
+    : stripe.y - circuit.elevation(stripe.x, stripe.y) + 14 - imageTop
+  // The retaining wall drops 25 rows on NES Fandango, 17 on the other
+  // NES tracks and 11 on SNES. Four SNES grids sit right on the apron.
+  const drop = Math.min(192 - row, circuit.classic ? 25 : nes ? 17 : 11)
+  return { x, row, drop }
+}
+
 export function starterPosition(circuit?: Circuit) {
   if (!circuit) return new THREE.Vector3(115, 34.6, 246)
-  const { stripe, imageTop, marker } = circuit
+  const { stripe, imageTop } = circuit
+  const { x, row } = starterFace(circuit)
   const road = circuit.elevation(stripe.x, stripe.y)
-  const x = marker ? marker[0] : stripe.x + stripe.rake * 14
-  const row = marker ? marker[1] + (circuit.course.platform === 'nes' ? 4 : 0) - imageTop
-    : stripe.y - road + 14 - imageTop
   const z = Math.max(road, visualElevation(circuit, x, row)) + 4
   return new THREE.Vector3(x, z, row + imageTop + z)
 }
 
 function starterDeck(parent: THREE.Group, circuit: Circuit) {
   const deck = assembly()
-  deck.box(ink, 0,-2.3,0, 11,4.4,3.6)
+  const { drop } = starterFace(circuit)
+  const nes = circuit.course.platform === 'nes'
+  const base = Math.min(4.5, drop - 2.1)
+  deck.box(ink, 0,-(base + .1) / 2,0, 11,base - .1,3.6)
   deck.box(steel, 0,-.6,0, 12,1,4.1)
   deck.box(gold, 0,-.6,2.1, 12,.45,.3)
-  for (const x of [-4.6, 4.6]) deck.box(0xbd3a26, x,-2.7,1.8, .85,3.7,.6)
-  if (circuit.classic) {
-    // The NES ladder extends to the bottom of the retaining wall.
-    deck.box(ink, -.5,-12,1.65, 7.3,20,.8)
-    for (const x of [-4, 3]) deck.box(steel, x,-12,2.1, .62,20,.6)
-    for (let y = -5; y > -22; y -= 3) deck.box(steel, -.5,y,2.3, 6.8,.58,.7)
+  for (const x of [-4.6, 4.6]) deck.box(0xbd3a26, x,-(base + .8) / 2,1.8, .85,base - .8,.6)
+  if (drop > 6) {
+    // Project each upright to the foot of the wall. The rungs sit proud
+    // of the shadowed recess, leaving a highlight along their top edges.
+    const x = nes ? -.5 : 0, span = nes ? 7 : 5
+    const length = drop - 4.5
+    const center = -2 - length / 2
+    deck.box(ink, x,center,1.65, span + .3,length,.8)
+    for (const side of [-1, 1]) {
+      const u = x + side * span / 2
+      deck.box(steel, u,center,2.1, .62,length,.6)
+      deck.box(0x495366, u,2.9 - drop,2.1, .94,.8,.8)
+    }
+    for (let y = nes ? -5 : -3.3; y >= 3 - drop; y -= nes ? 3 : 2.6) {
+      deck.box(steel, x,y,2.3, span - .2,.58,.7)
+    }
   }
   for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) {
     deck.box((i + j) % 2 ? ink : cream, (i - 4) * 1.3,-.05,(j - 1) * 1.3, 1.3,.1,1.3)
   }
   const stand = solid(deck)
+  stand.name = 'Starter deck'
   stand.position.copy(starterPosition(circuit))
   parent.add(stand)
 }

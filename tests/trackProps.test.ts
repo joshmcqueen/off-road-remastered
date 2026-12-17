@@ -31,6 +31,23 @@ test('each starter and pennant projects onto its course after the elevation tran
   }
 })
 
+test('starter ladders reach the retaining wall base without spilling onto the apron', () => {
+  for (const course of originalCourses) {
+    const circuit = getCircuit(course)
+    const group = new THREE.Group()
+    createTrackProps(group, circuit)
+    const deck = group.getObjectByName('Starter deck') as THREE.Mesh
+    const vertices = deck.geometry.getAttribute('position')
+    const row = deck.position.z - deck.position.y - circuit.imageTop
+    let foot = row
+    for (let i = 0; i < vertices.count; i++) {
+      foot = Math.max(foot, row + vertices.getZ(i) - vertices.getY(i))
+    }
+    const wall = course.platform === 'snes' ? 11 : circuit.classic ? 25 : 17
+    assert.ok(Math.abs(foot - Math.min(row + wall, 192)) < .01, course.id)
+  }
+})
+
 test('loose bales react to a grounded pass, pause and return without affecting the truck', () => {
   const circuit = getCircuit(snesCourses.find(c => c.id === 'snes-sidewinder')!)
   const group = new THREE.Group()

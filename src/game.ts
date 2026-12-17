@@ -63,6 +63,8 @@ export async function start(solo = false) {
   let frozen: Animation[] = []
   const opening = new Opening()
   const { setup } = opening
+  // Prewarm the first selectable grid. The solo recording uses NES Fandango.
+  if (!solo) setup.session.course = setup.collection.courses[setup.courseIndex]
   const hud = new Hud(element('#hud'))
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
   let seed = newSeed()

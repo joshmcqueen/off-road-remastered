@@ -1,8 +1,10 @@
 import { collections, type Setup } from './setup.ts'
 import type { Course } from './courses.ts'
+import { paintBleachers } from './bleachers.ts'
 import { blasterMarkers, blasterSpans, cableRow, flagColors, stayHeight } from './blaster.ts'
 import { courseImage as image } from './courseImage.ts'
 import { garageArt } from './garage.ts'
+import { paintSignBases, paintSigns } from './trackSigns.ts'
 import './menus.css'
 
 // All the painted signs share a stamped metal rim, bolt heads and reflections.
@@ -85,7 +87,7 @@ function tabBar(s: Setup) {
     ${collections.map(({name, id}, i) => `
       <button type="button" role="tab" id="tab-${id}" data-platform="${id}" aria-label="${name}"
         aria-controls="course-panel" aria-selected="${s.collectionIndex === i}" tabindex="${s.collectionIndex === i ? 0 : -1}">
-        ${plate(name, ['red', 'gold', 'blue'][i])}
+        ${plate(name, {snes: 'gold', nes: 'red', custom: 'blue'}[id])}
       </button>`).join('')}
   </div>`
 }
@@ -111,13 +113,31 @@ function blasterFlags() {
   return `<svg viewBox="0 0 256 192" aria-hidden="true">${spans.join('')}${markers.join('')}</svg>`
 }
 
-function mapArt(course: Course) {
+function mapArt(course: Course, preview = false) {
   const img = `<img src="${image(course)}" alt="">`
-  return course.id === 'snes-blaster' ? `<span class="blaster-map">${img}${blasterFlags()}</span>` : img
+  const flags = course.id === 'snes-blaster'
+  if (!preview && !flags) return img
+  return `<span class="course-map${flags ? ' blaster-map' : ''}">${img}${flags ? blasterFlags() : ''}</span>`
 }
 
 function details(course: Course) {
-  return `${plate(course.name, 'gold', course.laps)}${mapArt(course)}`
+  return `${plate(course.name, 'gold', course.laps)}${mapArt(course, true)}`
+}
+
+// Keep the original tile preview under the same lettering and crowd as
+// the race. Hovering doesn't require building the circuit or its mesh.
+function previewInk(map: HTMLElement, id: string) {
+  if (map.querySelector('canvas')) return
+  const canvas = document.createElement('canvas')
+  canvas.width = 768
+  canvas.height = 576
+  canvas.ariaHidden = 'true'
+  const ctx = canvas.getContext('2d')!
+  ctx.scale(3, 3)
+  paintSignBases(ctx, id)
+  paintSigns(ctx, id)
+  paintBleachers(ctx, id)
+  map.querySelector('img')!.after(canvas)
 }
 
 function choices(s: Setup) {
@@ -188,6 +208,7 @@ export function updateMenu(root: HTMLElement, s: Setup, focus: boolean) {
     preview.ariaLabel = 'Race ' + current.name
     preview.innerHTML = details(current)
   }
+  if (selected) previewInk(panel.querySelector('#course-preview .course-map')!, s.collection.courses[s.courseIndex].id)
   if (focus || root.querySelector('[data-platform]:focus, [data-course]:focus')) {
     const target = s.onTabs ? tab : selected
     target?.focus({preventScroll:true})

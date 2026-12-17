@@ -172,6 +172,7 @@ async function alternate() {
   await through('country', 'flag', 'levels')
   await down('Space')
   await scene('grid')
+  assert.equal(await page.getAttribute('#play canvas', 'data-course'), snesCourses[0].id)
   assert.deepEqual(await page.evaluate(() => window.themes), [88, 74])
   page.off('request', record)
   assert.equal(sounds.length, 29, 'Playback fetched audio again after loading')
@@ -349,18 +350,21 @@ async function menus() {
   assert.equal(nesCourses.length, 8)
   assert.equal(snesCourses.length, 16)
   assert.doesNotMatch(await page.textContent('#scene'), /Original Game|Game Mode/i)
-  for (const [id, label] of [['nes', 'NES Tracks'], ['snes', 'SNES Tracks'], ['custom', 'Custom']]) {
-    assert.ok((await platform(id).textContent()).toLowerCase().includes(label.toLowerCase()))
-  }
+  const tabs = page.locator('#scene [role="tab"]')
+  assert.deepEqual(await tabs.evaluateAll(items => items.map(item => item.dataset.platform)), ['snes', 'nes', 'custom'])
+  assert.deepEqual((await tabs.allTextContents()).map(label => label.trim()), ['SNES TRACKS', 'NES TRACKS', 'CUSTOM'])
   await page.mouse.click(2, 2)
   await advance(600)
   await scene('levels')
-  await checkCatalog(nesCourses, nesCourses[0])
+  await checkCatalog(snesCourses, snesCourses[0])
   await capture('levels', checkMenu)
   await press('ArrowUp')
   await press('ArrowRight')
   await press('ArrowDown')
   await press('ArrowRight')
+  await checkCatalog(nesCourses, nesCourses[1])
+  await capture('levels-nes', checkMenu)
+  await press('a')
   await checkCatalog(snesCourses, snesCourses[1])
   await capture('levels-snes', checkMenu)
   const blaster = snesCourses.find(course => course.id === 'snes-blaster')
@@ -368,6 +372,30 @@ async function menus() {
   await page.mouse.move(0, 0)
   await checkCatalog(snesCourses, blaster)
   assert.equal(await choices.locator('.blaster-map').count(), 1)
+  // Both sponsor panels need readable ink on enamel. The two corner
+  // sections should have dark seating and leave the track unobstructed.
+  const details = await page.locator('#course-preview canvas').evaluate(canvas => {
+    const ctx = canvas.getContext('2d'), scale = canvas.width / 256
+    function sample(x, y, w, h) {
+      const { data } = ctx.getImageData(x * scale, y * scale, w * scale, h * scale)
+      let dark = 0, light = 0, clear = 0
+      for (let i = 0; i < data.length; i += 4) {
+        if (!data[i + 3]) clear++
+        else if (data[i + 1] < 105) dark++
+        else if (data[i + 1] > 190) light++
+      }
+      const n = data.length / 4
+      return { dark: dark / n, light: light / n, clear: clear / n }
+    }
+    return {
+      signs: [sample(39, 1, 62, 9), sample(158, 1, 76, 9)],
+      stands: [sample(2, 3, 10, 12), sample(244, 177, 10, 12)],
+      road: sample(100, 40, 60, 100),
+    }
+  })
+  for (const sign of details.signs) assert.ok(sign.dark > .15 && sign.light > .3)
+  for (const stand of details.stands) assert.ok(stand.dark > .5)
+  assert.equal(details.road.clear, 1)
   await capture('levels-blaster', async () => {
     await checkMenu()
     for (const view of [card(blaster), page.locator('#course-preview')]) {
@@ -557,7 +585,7 @@ async function race() {
   assert.ok(parked.equals(await page.screenshot()), 'field moved while paused')
   await page.locator('#pause [data-levels]').click()
   await scene('levels')
-  await press('d')
+  await press('a')
   assert.equal(await platform('snes').getAttribute('aria-selected'), 'true')
   await page.locator('[data-back]').click()
   await scene('race')
@@ -740,7 +768,7 @@ async function courses() {
       const sample = Buffer.from(pixels).toString('base64')
       assert.ok(!samples.has(sample), 'Repeated track surface: ' + course.id)
       samples.add(sample)
-      if (['blaster', 'snes-fandango', 'snes-hurricane-gulch', 'snes-volcano-valley'].includes(course.id)) {
+      if (['blaster', 'big-dukes', 'snes-blaster', 'snes-fandango', 'snes-hurricane-gulch', 'snes-volcano-valley'].includes(course.id)) {
         await capture(course.id, checkHeading)
       }
       await press('f')
@@ -813,6 +841,7 @@ async function progression() {
   await through('title', 'players', 'shop')
   await page.keyboard.type('josh')
   await through('trophies', 'country', 'flag', 'levels')
+  await platform('nes').click()
   await card(nesCourses[0]).click()
   await scene('grid')
   await identity('JOSH', 'Italy')

@@ -39,7 +39,7 @@ type Paint = string | CanvasGradient
 
 // Bake relief into the road before the final layer of grain. This keeps the
 // wheels, moving shadows and dust on the same surface as the tire tracks.
-export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number) {
+export function terrainBrushes(ctx: CanvasRenderingContext2D, random: () => number) {
   const jitter = (r: number) => (random() * 2 - 1) * r
   function polygon(color: Paint, points: Point[]) {
     ctx.fillStyle = color
@@ -105,6 +105,7 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
     polygon('#ffc6758a', [cap[4], cap[5], cap[6], [-.35, -.44]])
     polygon('#74381f64', [cap[0], cap[1], cap[2], [-.16, -.08]])
     ctx.restore()
+    gravel(x, y, rx, ry)
   }
 
   function hollow(x: number, y: number, rx: number, ry: number) {
@@ -144,6 +145,38 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
     return { left, right, gradient }
   }
 
+  // Sweep a broken highlight and shadow across a crest. Local X follows
+  // travel down the bank, while Y runs along the lip from wall to wall.
+  function ridge(length: number, profile: [number, string][], feather = 0) {
+    const { left, right, gradient } = profileGradient(profile)
+    // Join short sections with a little lateral drift. Vary the wear along
+    // the crest while keeping its center on the same slope cells.
+    const phase = random() * Math.PI * 2
+    let offset = 0
+    for (let y = 0; y < length; y++) {
+      const next = .48 * Math.sin(phase + y * .38) + jitter(.18)
+      ctx.save()
+      ctx.transform(1, 0, next - offset, 1, offset, y)
+      ctx.globalAlpha = .92 + .075 * Math.sin(phase + y * .83)
+      if (feather) ctx.globalAlpha *= Math.min(1, (y + .5) / feather, (length - y - .5) / feather)
+      ctx.fillStyle = gradient
+      ctx.fillRect(left, 0, right - left, 1)
+      ctx.restore()
+      offset = next
+    }
+    for (let i = 0; i < length * 6; i++) {
+      const x = jitter(1.2), y = random() * length
+      ctx.fillStyle = i % 2 ? '#ffe39240' : '#47160b70'
+      ctx.fillRect(x, y, .18 + random() * .78, .1 + random() * .34)
+    }
+  }
+
+  return { stone, hollow, ridge, jitter, polygon, profileGradient }
+}
+
+export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number) {
+  const { stone, hollow, ridge, jitter, polygon, profileGradient } = terrainBrushes(ctx, random)
+
   function dip() {
     const { fromY, toY, fromX, toX } = leftDip
     const length = toY - fromY
@@ -170,31 +203,6 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
       ])
     }
     ctx.restore()
-  }
-
-  // Sweep a broken highlight and shadow across a crest. Local X follows
-  // travel down the bank, while Y runs along the lip from wall to wall.
-  function ridge(length: number, profile: [number, string][]) {
-    const { left, right, gradient } = profileGradient(profile)
-    // Join short sections with a little lateral drift. Vary the wear along
-    // the crest while keeping its center on the same slope cells.
-    const phase = random() * Math.PI * 2
-    let offset = 0
-    for (let y = 0; y < length; y++) {
-      const next = .48 * Math.sin(phase + y * .38) + jitter(.18)
-      ctx.save()
-      ctx.transform(1, 0, next - offset, 1, offset, y)
-      ctx.globalAlpha = .92 + .075 * Math.sin(phase + y * .83)
-      ctx.fillStyle = gradient
-      ctx.fillRect(left, 0, right - left, 1)
-      ctx.restore()
-      offset = next
-    }
-    for (let i = 0; i < length * 6; i++) {
-      const x = jitter(1.2), y = random() * length
-      ctx.fillStyle = i % 2 ? '#ffe39240' : '#47160b70'
-      ctx.fillRect(x, y, .18 + random() * .78, .1 + random() * .34)
-    }
   }
 
   for (const bank of banks) {
@@ -244,9 +252,6 @@ export function paintTerrain(ctx: CanvasRenderingContext2D, random: () => number
   dip()
   ctx.save()
   for (const [x, y, rx, ry] of divots) hollow(x, y, rx, ry)
-  for (const [x, y, rx, ry] of boulders) {
-    stone(x, y, rx, ry)
-    gravel(x, y, rx, ry)
-  }
+  for (const [x, y, rx, ry] of boulders) stone(x, y, rx, ry)
   ctx.restore()
 }

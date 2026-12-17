@@ -44,4 +44,4 @@ function coursesFor(platform: Course['platform']): readonly Course[] {
 export const nesCourses = coursesFor('nes')
 export const snesCourses = coursesFor('snes')
 export const customCourses: readonly Course[] = []
-export const originalCourses = [...nesCourses, ...snesCourses]
+export const originalCourses = [...snesCourses, ...nesCourses]

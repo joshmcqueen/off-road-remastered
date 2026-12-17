@@ -142,9 +142,9 @@
 .course-tabs:focus-within + #course-panel .course[aria-current=true] .course-name { text-shadow: none }
 
 /* The SVG's centered 4:3 viewBox follows object-fit: contain in the cards. */
-.blaster-map { position: relative; width: 100%; pointer-events: none }
-.blaster-map img { display: block }
-.blaster-map svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.course-map { position: relative; width: 100%; pointer-events: none }
+.course-map img { display: block }
+.course-map :is(svg, canvas) { position: absolute; inset: 0; width: 100%; height: 100% }
 .course .blaster-map { height: 100%; min-height: 0 }
 .course .blaster-map .pole { stroke-width: 2 }
 

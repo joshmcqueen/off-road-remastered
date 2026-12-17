@@ -10,8 +10,8 @@ Press **I** or click **About** in the lower left for the story behind the game, 
 
 | Tab | Courses |
 | --- | --- |
-| NES Tracks | Fandango, Sidewinder, Wipeout, Big Dukes, Blaster, Cliffhanger, Huevos Grande and Hurricane Gulch |
-| SNES Tracks | SNES versions of all eight above, plus Cuttoff Pass, Boulder Hill, Redoubt-about, Rio Trio, Leapin’ Lizards, Shortcut, Pig Bog and Volcano Valley |
+| SNES Tracks | Fandango, Sidewinder, Wipeout, Big Dukes, Blaster, Cliffhanger, Huevos Grande, Hurricane Gulch, Cuttoff Pass, Boulder Hill, Redoubt-about, Rio Trio, Leapin’ Lizards, Shortcut, Pig Bog and Volcano Valley |
+| NES Tracks | NES versions of the first eight tracks above |
 | Custom | Reserved for player-made courses. Empty for now. |
 
 ## Run locally
@@ -44,7 +44,7 @@ On the screen with Ivan’s portrait, press **Enter**, **Space** or click to sta
 2. Confirm **1 Player** with **Enter**, **Space** or a click. The other player counts are unavailable.
 3. Type **one to four letters** (A–Z) in the red bay and press **Enter** to finish. You can also click the letters or use the arrow keys and **Enter** to select them. **FINISH** becomes available after the first letter. **Backspace** or the on-screen back arrow deletes a letter.
 4. Pick a country with the arrows and **Enter** or **Space**, or click its flag or name. **Esc** steps back through setup and keeps your edits.
-5. In **Level Select**, click a tab, hover over a track to preview it and click to race. On the keyboard, switch tabs with **A** or **D**, move between tracks with the **arrow keys** and press **Enter** or **Space** to start.
+5. **Level Select** opens on SNES Fandango. Click a tab, hover over a track to preview it and click to race. On the keyboard, switch tabs with **A** or **D**, move between tracks with the **arrow keys** and press **Enter** or **Space** to start.
 6. Once the grid appears, hold **W**. The starter releases the trucks after 1.5 seconds. Follow the truck’s nose across the stripe. You start facing left on every course except SNES Cliffhanger, where you face right. Release the throttle to coast into tight turns.
 
 The scoreboard shows each truck’s lap above its remaining nitros, from pink to yellow, purple and silver. The clock shows minutes, seconds and hundredths (`M:SS.00`). Complete the circuit in order and cross the stripe again to advance to lap 2. The bell signals your fourth lap. The first truck to finish that lap ends the race for everyone.

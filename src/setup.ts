@@ -26,8 +26,8 @@ const screens: Record<Scene, { ms?: number, next?: Scene, back?: Card }> = {
 }
 
 export const collections = [
-  { id: 'nes', name: 'NES Tracks', courses: nesCourses, columns: 2 },
   { id: 'snes', name: 'SNES Tracks', courses: snesCourses, columns: 4 },
+  { id: 'nes', name: 'NES Tracks', courses: nesCourses, columns: 2 },
   { id: 'custom', name: 'Custom', courses: customCourses, columns: 2 },
 ] as const
 
