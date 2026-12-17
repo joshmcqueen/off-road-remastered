@@ -4,7 +4,7 @@
 
 Take the pink #1 trophy truck around 24 NES and SNES courses. Race three CPU drivers for four laps, spend your winnings at Ironman’s Speed Shop and pick your next track.
 
-Version 1.3 restores the missing bend on **Cuttoff Pass** in the race and both Level Select previews. It also makes the divider above the ridge on **SNES Huevos Grande** easier to see. Truck handling and collision boundaries are unchanged.
+Version 1.3 restores the missing bend on **Cuttoff Pass** in the race and both Level Select previews. It also makes the divider above the ridge on **SNES Huevos Grande** easier to see.
 
 Press **I** or click **About** in the lower left for the story behind the game, including why the controls still feel a little janky. Press **I**, **Esc** or **Back to game** to return.
 
@@ -121,6 +121,8 @@ Development, build and test commands run extraction automatically. Local Node sc
 The simulation runs at 60 fixed ticks per second. It uses 8.8 fixed-point displacement, a 192-unit steering circle and 24 stepped directions. The nose can turn before the direction of travel catches up. From rest, the stock truck takes 16 ticks to move for the first time.
 
 Both sets of tracks use the same NES-based truck handling. SNES courses use their cartridge’s height data, with slopes adapted to the NES jump model. The original timing and counter phases remain approximate. Wall contacts use sliding and a corner fallback to prevent sticking. Boosting during crash recovery avoids a counter underflow that could lock steering for about four seconds. The renderer smooths the dirt surface and truck pose between the original height samples.
+
+Track limits follow the painted barriers more closely at divider tips, jumps and pickup approaches. Press **F** to see how far the truck’s center can travel. The gap between the cyan line and a wall leaves space for the truck. The line can dip over water or rise over a crest as the ground height changes.
 
 ## Working on the game
 

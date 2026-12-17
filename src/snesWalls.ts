@@ -1,4 +1,5 @@
 import { boundaries, segments, type Point } from './boundaries.ts'
+import { alignSnesLimits } from './snesLimits.ts'
 
 // $00:974F tests one bit per triangle. In native (u,v) coordinates v grows
 // north, so $20, $80, $08, $02 correspond to west, north, east, south.
@@ -131,8 +132,9 @@ function inset(path: Point[]) {
   })
 }
 
-export function snesBoundaries(flags: readonly number[], project: Project) {
+export function snesBoundaries(flags: readonly number[], project: Project, course = '') {
   const rails = contours(flags, project)
+  if (course) alignSnesLimits(course, rails)
   const contactPaths: Point[][] = []
   for (const rail of rails) {
     let path = inset(rail)

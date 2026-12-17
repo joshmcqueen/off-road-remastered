@@ -49,7 +49,8 @@ export function boundaries(contactPaths: Point[][]) {
   }
   function nearestWall(x: number, y: number) {
     const { wall, distance } = closest(x, y)
-    return { wall, distance }
+    const { nx, ny } = walls[wall]
+    return { wall, distance, nx, ny }
   }
   const quantize = (v: number) => Math.round(v * 256) / 256
   const collide: World['collide'] = (x, y, tx, ty) => {

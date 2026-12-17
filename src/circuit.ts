@@ -48,7 +48,7 @@ function fromNES(course: Course): Circuit {
       line: makeLine([stripe, ...route.slice(1), route[0]], isDrivable),
     }
   }
-  const { sample, collide, ...ground } = nesGround(data)
+  const { sample, collide, ...ground } = nesGround(data, course.id)
   const { startingGrid, heading, stripe, route, pickupSites } = nesRoutes(data, ground, course.index)
   return {
     ...base, classic: false, startingGrid, stripe, pickupSites, ...ground,
@@ -60,7 +60,7 @@ function fromNES(course: Course): Circuit {
 function fromSNES(course: Course): Circuit {
   const data = atlas.snes[course.index]
   const { project, sample, elevation, isWater } = snesGround(data)
-  const { collide, contactPaths, isDrivable, nearestWall } = snesBoundaries(data.flags, project)
+  const { collide, contactPaths, isDrivable, nearestWall } = snesBoundaries(data.flags, project, course.id)
   const { grid, stripe, marker, markers, banners, bales, route, alternate } = data
   // The outer row at Cuttoff Pass and a few pickup sprites overlap the
   // clearance around the rails. Nudge those centers onto the road.
@@ -68,6 +68,15 @@ function fromSNES(course: Course): Circuit {
     const hit = collide(grid[0].x, grid[0].y, x, y)
     return hit ? { x: hit.x, y: hit.y } : { x, y }
   }
+  // A pickup centered exactly on the contact line rewards aiming into
+  // the wall. Give the driver a little room to pass through its center.
+  const pickupSites = data.pickups.map(onRoad).map(({ x, y }) => {
+    const { distance, nx, ny } = nearestWall(x, y)
+    const shift = Math.max(0, 2 - distance)
+    x += nx * shift
+    y += ny * shift
+    return { x, y, left: x - 4, top: y - elevation(x, y) - 4 }
+  })
   // The original sprites sit just three pixels behind the finish. Put the
   // longer remastered trucks one body length farther back so the marshal,
   // front row, and checkers are all visible before the start.
@@ -82,7 +91,7 @@ function fromSNES(course: Course): Circuit {
     course, classic: false, imageTop: 0, startingGrid, stripe, marker, markers, banners, bales,
     world: { spawn: { ...startingGrid[0], heading: grid[0].heading }, sample, collide },
     contactPaths, isDrivable, nearestWall, elevation, isWater,
-    pickupSites: data.pickups.map(onRoad).map(({ x, y }) => ({ x, y, left: x - 4, top: y - elevation(x, y) - 4 })),
+    pickupSites,
     zones: route, alternateZones: alternate, line: makeLine(route, isDrivable),
     alternate: alternate.length ? makeLine(alternate, isDrivable) : [],
   }

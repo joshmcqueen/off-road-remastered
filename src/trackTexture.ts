@@ -52,8 +52,8 @@ function nesRail(rgb: Uint32Array, i: number) {
   return count >= 6
 }
 
-// The console draws a few hairpin caps as broken one-pixel strokes. Join
-// only those specific spans, on the closed side of each collision island.
+// Join broken strokes and mark solid edges where a jump hides the rail.
+// These spans are on the closed side of the corresponding contact paths.
 function endcaps(id: string, rail: Float32Array, red: Float32Array) {
   function panel(color: number, ...points: number[]) {
     for (let k = 2; k < points.length; k += 2) {
@@ -83,6 +83,20 @@ function endcaps(id: string, rail: Float32Array, red: Float32Array) {
     }
     panel(0, 31,74, 25,81, 25,84, 32,90)
     for (const y of [26, 122]) panel(0, 205,y, 205,y+3, 199,y+15)
+    // Trace the banks alongside the diagonal jump, leaving all crossings open.
+    panel(1, 110,42, 115,37, 122,26)
+    panel(0, 122,26, 130,11)
+    panel(1, 130,11, 134,4, 142,2)
+    panel(0, 142,2, 155,2)
+    panel(1, 155,2, 166,2)
+    panel(0, 97,74, 97,78, 91,89)
+    panel(0, 71,123, 64,138)
+    panel(1, 64,138, 62,146, 63,154, 67,161)
+    panel(0, 67,161, 76,170, 82,170)
+    panel(1, 172,42, 169,38, 173,27)
+    panel(0, 173,27, 178,26)
+    panel(0, 155,74, 150,74, 143,85, 145,90)
+    panel(0, 132,122, 125,122, 120,131, 122,137)
   } else if (id === 'snes-blaster') {
     // The washboard cuts through the lower two rows of the striped rail.
     const start = 103 * width + 168
@@ -94,6 +108,24 @@ function endcaps(id: string, rail: Float32Array, red: Float32Array) {
     panel(0, 205,46, 199,58)
     panel(0, 194,137, 185,154, 173,154)
     panel(1, 161,154, 170,154)
+    // The turn behind the starter and the far jump have solid outer
+    // limits even where the background shows only dirt.
+    for (let y = 184; y < 189; y++) {
+      for (let x = 0; x < 96; x += 12) {
+        const i = y * width + x
+        rail.fill(1, i, i + 12)
+        red.fill(x % 24 ? 0 : 1, i, i + 12)
+      }
+    }
+    panel(1, 119,57, 122,52, 110,50, 108,46)
+    panel(0, 108,46, 115,31)
+    panel(1, 115,31, 120,21, 130,20)
+    panel(0, 130,20, 144,16)
+    panel(1, 144,16, 160,20, 166,20)
+    panel(1, 102,90, 99,97, 92,103)
+    panel(0, 137,134, 129,149, 129,154)
+    panel(0, 159,103, 156,97, 160,90)
+    panel(1, 175,57, 175,52, 181,46)
   } else if (id === 'snes-huevos-grande') {
     // The ridge leaves just one row of white paint above the right bank.
     // Carry the panel down the slope to meet the red stripe on both sides.
@@ -102,6 +134,11 @@ function endcaps(id: string, rail: Float32Array, red: Float32Array) {
     panel(0, 194,88, 201,89)
   } else if (id === 'snes-leapin-lizards') {
     panel(0, 15,60, 15,65, 18,68)
+  } else if (id === 'snes-volcano-valley') {
+    // The two red ends above the volcano belong to one continuous divider.
+    panel(0, 114,28, 126,28)
+    panel(1, 126,28, 138,28)
+    panel(0, 138,28, 151,28)
   }
 }
 

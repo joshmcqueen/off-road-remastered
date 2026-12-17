@@ -28,9 +28,11 @@ test('SNES rails match all four triangle bits in the projected playfield', () =>
 })
 
 test('SNES contact paths hold the truck inside the screen and slide along the exposed rail faces', () => {
-  for (const data of atlas.snes) {
+  // Check the cartridge contours and the corrected rails used in races.
+  for (const course of snesCourses) for (const id of ['', course.id]) {
+    const data = atlas.snes[course.index]
     const { project } = snesGround(data)
-    const { rails, contactPaths, collide, isDrivable } = snesBoundaries(data.flags, project)
+    const { rails, contactPaths, collide, isDrivable } = snesBoundaries(data.flags, project, id)
     const raw = boundaries(rails)
     for (const { a, b, nx, ny } of contactPaths.flatMap(segments)) {
       assert.ok(a.x >= 4.499 && a.x <= 251.501)
@@ -51,16 +53,33 @@ test('SNES contact paths hold the truck inside the screen and slide along the ex
 
 test('the three Cliffhanger posts and the narrow gap between Boulder Hill obstacles stay blocked', () => {
   const cliffhanger = atlas.snes[3], { project } = snesGround(cliffhanger)
-  const walls = snesBoundaries(cliffhanger.flags, project)
-  assert.equal(walls.contactPaths.length, 5)
-  for (const [u, v] of [[14, 8], [33, 8], [32, 23]]) {
-    const { x, y } = project(u, v)
-    assert.ok(!walls.isDrivable(x, y))
+  for (const id of ['', 'snes-cliffhanger']) {
+    const walls = snesBoundaries(cliffhanger.flags, project, id)
+    assert.equal(walls.contactPaths.length, 5)
+    for (const [u, v] of [[14, 8], [33, 8], [32, 23]]) {
+      const { x, y } = project(u, v)
+      assert.ok(!walls.isDrivable(x, y))
+    }
   }
   const boulder = atlas.snes[9]
-  const { rails, isDrivable } = snesBoundaries(boulder.flags, snesGround(boulder).project)
-  assert.ok(boundaries(rails).isDrivable(120, 176.875))
-  assert.ok(!isDrivable(120, 176.875))
+  for (const id of ['', 'snes-boulder-hill']) {
+    const { rails, isDrivable } = snesBoundaries(boulder.flags, snesGround(boulder).project, id)
+    assert.ok(boundaries(rails).isDrivable(120, 176.875))
+    assert.ok(!isDrivable(120, 176.875))
+  }
+})
+
+test('every SNES pickup has room for the truck center to pass without grazing a wall', () => {
+  for (const course of snesCourses) {
+    const { pickupSites, isDrivable, nearestWall } = getCircuit(course)
+    const sites = atlas.snes[course.index].pickups
+    assert.equal(pickupSites.length, sites.length)
+    for (const [i, { x, y }] of pickupSites.entries()) {
+      const label = `${course.id} pickup ${i}`
+      assert.ok(isDrivable(x, y) && nearestWall(x, y).distance >= 1.5, label)
+      assert.ok(Math.hypot(x - sites[i].x, y - sites[i].y) <= 7, label)
+    }
+  }
 })
 
 test('the SNES grid keeps the original lanes and clears the stripe and Blaster arch', () => {

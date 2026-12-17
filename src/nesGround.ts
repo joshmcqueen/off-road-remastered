@@ -1,4 +1,5 @@
 import { boundaries, type Point } from './boundaries.ts'
+import { alignNesLimits } from './nesLimits.ts'
 
 type Tables = Record<string, number[]>
 
@@ -42,7 +43,7 @@ function connectedRoad(data: Tables) {
 
 // Smooth the pixel stairs before computing slide normals. A triangular
 // window rounds short divider tips without shifting the long straight walls.
-function rounded(ring: Point[]) {
+function rounded(ring: Point[], course: string, index: number) {
   const length = ring.length
   const radius = Math.min(8, Math.floor(length / 2))
   const points: Point[] = []
@@ -55,16 +56,19 @@ function rounded(ring: Point[]) {
     }
     points.push({ x: x / (radius * radius), y: y / (radius * radius) })
   }
-  return points.filter((b, i) => {
-    const a = points[(i + points.length - 1) % points.length]
-    const c = points[(i + 1) % points.length]
+  // Keep the regular sampling until the local corrections have been made.
+  // A long straight in XY can cross several different heights in the art.
+  const path = alignNesLimits(course, index, points)
+  return path.filter((b, i) => {
+    const a = path[(i + path.length - 1) % path.length]
+    const c = path[(i + 1) % path.length]
     return (b.x - a.x) * (c.y - b.y) !== (b.y - a.y) * (c.x - b.x)
   })
 }
 
 // Follow exposed cell edges, with drivable space on the right in screen
 // coordinates. This preserves separate islands, including Cliffhanger's posts.
-function contours(cells: Uint8Array) {
+function contours(cells: Uint8Array, course: string) {
   const next = new Map<number, number>()
   for (let i = 0; i < cells.length; i++) {
     if (cells[i] !== 2) continue
@@ -85,7 +89,7 @@ function contours(cells: Uint8Array) {
       next.delete(key)
       key = end
     } while (key !== start)
-    paths.push(rounded(ring))
+    paths.push(rounded(ring, course, paths.length))
   }
   return paths
 }
@@ -127,6 +131,7 @@ export function nesSurface(data: Tables) {
   return { sample, elevation }
 }
 
-export function nesGround(data: Tables) {
-  return { ...nesSurface(data), ...boundaries(contours(connectedRoad(data))) }
+// Without a course ID, expose the original rounded masks for cartridge checks.
+export function nesGround(data: Tables, course = '') {
+  return { ...nesSurface(data), ...boundaries(contours(connectedRoad(data), course)) }
 }
