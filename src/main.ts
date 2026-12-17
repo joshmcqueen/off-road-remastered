@@ -77,7 +77,7 @@ function onKey(event: KeyboardEvent) {
     setPaused(false)
   } else if (down && code === 'Escape') {
     setPaused(!paused)
-  } else if (down && code === 'F3') {
+  } else if (down && code === 'KeyF') {
     debug = !debug
     panel.hidden = !debug
     redraw = true

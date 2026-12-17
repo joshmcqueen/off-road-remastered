@@ -35,7 +35,7 @@ The truck starts facing left. Hold **W** across the checkered stripe, then steer
 | Space | Use one nitro per press. Tap again to stack boosts. |
 | R | Reset to the grid with 25 nitros |
 | Esc | Pause or resume |
-| F3 | Toggle physics and collision diagnostics. On some Macs use Fn + F3. |
+| F | Toggle physics and collision diagnostics |
 
 Losing focus clears held keys. In diagnostics, the cyan outlines show how far the truck’s **center** can travel. The visible walls sit six course units farther out to allow for its width.
 

@@ -14,6 +14,6 @@ The first version opens directly on the grid for solo, untimed driving. The prio
 
 - Keep `src/physics.ts` deterministic and independent of Three.js, the DOM and frame time. Use `src/track.ts` for shared track geometry. Keep visual smoothing and particle randomness in the renderer.
 - After code changes run `npm test` and `npm run build`. For input, physics, rendering or server changes, also run `npm run test:browser` against this checkout's running `npm run dev` server. Use the printed loopback URL in `GAME_URL` if the port differs from 5173.
-- Inspect the 4:3 and 16:9 captures in `artifacts/` after visual changes. Check the whole course, pink truck, jump shadow and HUD. F3 shows the truck center and collision limits.
+- Inspect the 4:3 and 16:9 captures in `artifacts/` after visual changes. Check the whole course, pink truck, jump shadow and HUD. Press F to see the truck center and collision limits.
 - If a replay breaks, locate the first changed tick before editing the recording. Explain intentional handling changes and retain meaningful regression coverage.
 - Update the README when setup or controls change. Keep implementation details and new fidelity findings in `docs/game.md`.

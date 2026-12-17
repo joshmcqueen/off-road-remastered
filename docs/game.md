@@ -8,7 +8,7 @@ The first playable version is Git commit `fc0cde8`. Its [gameplay screenshot](fa
 | --- | --- | --- |
 | Change a key or update the HUD | [index.html](../src/index.html), [style.css](../src/style.css), [main.ts](../src/main.ts) | [controls.ts](../src/controls.ts) and the browser test's DOM selectors |
 | Tune steering, speed, jumps or impacts | [physics.ts](../src/physics.ts) and [types.ts](../src/types.ts) | [Physics tests](../tests/physics.test.ts) and the three-circuit replay |
-| Move a wall or investigate a ramp | [track.ts](../src/track.ts) and [course.ts](../src/course.ts) | [Track tests](../tests/track.test.ts), F3 and the elevation used by the truck |
+| Move a wall or investigate a ramp | [track.ts](../src/track.ts) and [course.ts](../src/course.ts) | [Track tests](../tests/track.test.ts), the debug overlay (F) and [terrain paint](../src/terrainPaint.ts) |
 | Change the truck, dust, jets or shadow | [truck.ts](../src/truck.ts) | The nose points along local −X. The wheels, body and contact shadow update separately. |
 | Change framing, lighting or scenery | [renderer.ts](../src/renderer.ts), [stadium.ts](../src/stadium.ts), [infield.ts](../src/infield.ts) | [dirt.ts](../src/dirt.ts) paints tire wear, staging marks and the stripe. Those markings have no collision behavior. |
 
@@ -32,9 +32,21 @@ Game X increases right, Y down and Z up. The map group receives Three.js coordin
 
 - **Simulation.** `world.sample()` uses a 32 × 19 height grid at eight-unit spacing, starting at Y 98. The last row supports interpolation. Terrain uses 18 rows with the high nibble for even columns. The interpolation phase uses absolute Y and preserves the original carry bits.
 - **Rendering.** `sampleHeight()` interpolates the grid continuously. `course.elevation()` clamps seams where adjacent rows belong to different decks. The mesh, truck and shadow use this surface. In flight, the truck uses absolute Z while its shadow follows the road.
-- **Walls.** Thirty finite collision bands wrap modulo 256. Flood fill from spawn retains 16,560 reachable integer cells. `limits` and `walls` describe the center boundary shown by F3. `loops` moves the visible walls six units outward to allow for truck width. `world.collide()` returns a corrected position and inward normal. Sliding and the corner fallback approximate the original push-out.
+- **Walls.** Thirty finite collision bands wrap modulo 256. Flood fill from spawn retains 16,560 reachable integer cells. `limits` and `walls` describe the center boundary shown by pressing F. `loops` moves the visible walls six units outward to allow for truck width. `world.collide()` returns a corrected position and inward normal. Sliding and the corner fallback approximate the original push-out.
 
 For another course, inspect the extraction checks, band ordering in `outer` and `inner`, route points, seam clamps, painted line, props, camera framing and test gates. These are specific to Fandango. Selecting a new cartridge index alone leaves the first track's layout in place.
+
+## Matching the dirt to the jumps
+
+[terrainPaint.ts](../src/terrainPaint.ts) paints the rocks, divots, bank crests and washboard into the dirt texture once at startup. Their shapes and grouping follow the stage screenshot. Their positions use course XY so the road mesh carries the paint up and down each bank. These marks add no collision geometry or jump impulses.
+
+[dirt.ts](../src/dirt.ts) draws the broad clay wear first, then the terrain and loose gravel, then the tire tread and surface grain. It passes a seeded random function to the painter so the chipped edges and worn crests stay consistent between runs. To adjust the contrast of a feature, keep its center fixed and tune the paint under the tire marks.
+
+The left lanes have distinct profiles. After the three rocks, the eastbound ramp uses the same soft shading as the banks beside the checkered stripe. The painted diagonal follows the shoulder where the climb levels out. On the westbound return at Y 146, the surface climbs to Z 58, stays level from X 72 to 56, drops to Z 55 at X 48 and climbs again toward the hairpin. The shading follows the dip across the full width of the road.
+
+Use the terrain code as well as the height when positioning a feature. For example, the back straight stays level at Y 116, but the terrain changes from 8 to 1 at X 144 and to 3 at X 152. The scoop here marks a possible hop. The right-hand washboard follows alternating 1 and 3 cells that shift eight units left at Y 186. Three faint scuffs along the lower and right edges fall on flat type-8 ground in the reference layout.
+
+The [paint tests](../tests/terrainPaint.test.ts) check placement against the extracted track. To compare a jump with the artwork, take XY **before** the tick that switches `airborne` on. Speed, approach and the previous slope determine whether a given crossing launches the truck.
 
 ## Local cartridge reference
 
@@ -67,4 +79,4 @@ The [circuit test](../tests/circuits.test.ts) checks 13 directional crossings in
 
 If the replay diverges, compare position, facing, travel, speed, slope, airborne state and hits at the first differing tick. Reproduce that transition in a small test. The original recording was generated offline by trying six-tick key combinations against the simulation. If an intentional handling change needs a new recording, preserve ordinary controls, continuous movement and all 39 crossings.
 
-[Browser QA](../scripts/browser.mjs) uses installed Chrome against the Vite dev server. It checks direct and Vite filesystem ROM requests for HTTP 404, expects same-origin assets, and reads `.meter i`, `output` and formatted F3 `pre` text. It controls animation frame timing during replay and checks the displayed positions against the same TypeScript simulation. This detects integration errors. The independent physics expectations live in the Node tests. Review the screenshots in `artifacts/` manually for clipping or visual changes.
+[Browser QA](../scripts/browser.mjs) uses installed Chrome against the Vite dev server. It checks direct and Vite filesystem ROM requests for HTTP 404, expects same-origin assets, and reads `.meter i`, `output` and the debug panel’s `pre` text. It controls animation frame timing during replay and checks the displayed positions against the same TypeScript simulation. This detects integration errors. The independent physics expectations live in the Node tests. Review the screenshots in `artifacts/` manually for clipping or visual changes.

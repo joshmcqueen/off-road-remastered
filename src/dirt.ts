@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { paintTerrain } from './terrainPaint.ts'
 
 export interface Point { x: number, y: number }
 
@@ -42,7 +43,7 @@ export function dirtMap(loops: Point[][]) {
   }
   ctx.scale(texels, texels)
   ctx.translate(8, -80)
-  ctx.fillStyle = '#b44b25'
+  ctx.fillStyle = '#a34427'
   ctx.fillRect(-8, 80, width, height)
   const stroke = (path: Path2D, color: string, w: number) => {
     ctx.strokeStyle = color
@@ -51,19 +52,19 @@ export function dirtMap(loops: Point[][]) {
   }
   ctx.lineJoin = 'round'
   const centerline = groove(0, 0, random)
-  for (let w = 36; w > 2; w -= 2) stroke(centerline, 'rgba(255,175,88,.044)', w)
+  // Dry clay shows through where the racing line has been swept clean.
+  for (let w = 34; w > 2; w -= 2) stroke(centerline, 'rgba(247,155,87,.044)', w)
   for (let i = 0; i < 28; i++) {
     const path = groove((random() - .5) * 20, 9, random)
-    stroke(path, i % 3 ? '#85371f0d' : '#ffcc7115', random() * .9 + .12)
+    stroke(path, i % 3 ? '#71311e14' : '#ffbf741a', random() * 1.25 + .12)
   }
+  const tireTracks: Path2D[] = []
   for (let i = 0; i < 7; i++) {
     const dx = (random() - .5) * 15
     for (const offset of [-3.6, 3.6]) {
       const path = groove(dx + offset, 3, random)
-      stroke(path, '#672d1312', .9)
-      ctx.setLineDash([.24, .45])
-      stroke(path, '#5622142a', .84)
-      ctx.setLineDash([])
+      stroke(path, '#712a1710', 1.7)
+      tireTracks.push(path)
     }
   }
   // Packed shoulders, aggregate, and contact darkening at each wall.
@@ -81,23 +82,16 @@ export function dirtMap(loops: Point[][]) {
     ctx.fillRect(x, y, size, size * .64)
   }
 
-  // Three closely spaced compacted ridges at the entrance to the descent.
-  ctx.save()
-  ctx.transform(1, 0, -.5, 1, 155, 163)
-  for (let i = -1; i <= 1; i++) {
-    const gradient = ctx.createLinearGradient(0, -17, 0, 19)
-    gradient.addColorStop(0, '#71331b00')
-    gradient.addColorStop(.32, '#61290f60')
-    gradient.addColorStop(.73, '#61290f60')
-    gradient.addColorStop(1, '#71331b00')
-    const x = i * 4.5
-    ctx.fillStyle = gradient
-    ctx.fillRect(x, -17, 2.5, 36)
-    ctx.fillRect(x, -17, .6, 36)
-    ctx.fillStyle = '#ffb3506a'
-    ctx.fillRect(x + 2.65, -7, .7, 17)
+  paintTerrain(ctx, random)
+
+  // Let worn treads run over the ridges and loose dirt around each rock.
+  for (const path of tireTracks) {
+    stroke(path, '#68291912', .86)
+    ctx.setLineDash([.24, .45])
+    stroke(path, '#5020172b', .84)
+    ctx.setLineDash([])
   }
-  ctx.restore()
+
   // The start is aligned to the direction of traffic. The slight rake
   // echoes the painted stripe on the original 8-bit course.
   ctx.save()
