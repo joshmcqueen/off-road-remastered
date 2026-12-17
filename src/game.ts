@@ -1,6 +1,8 @@
 import { GameAudio } from './audio.ts'
 import { Controls, FixedClock } from './controls.ts'
 import { Hud } from './hud.ts'
+import { createJukebox } from './jukebox.ts'
+import type { Scene } from './music.ts'
 import { Opening } from './opening.ts'
 import { step } from './physics.ts'
 import { createRace, stepRace } from './race.ts'
@@ -12,12 +14,13 @@ function element(selector: string) {
   return document.querySelector<HTMLElement>(selector)!
 }
 
-const canvas = document.querySelector('canvas')!
+const canvas = document.querySelector<HTMLCanvasElement>('#play canvas')!
 const panel = element('aside')
 const stats = element('aside pre')
 const pause = element('#pause')
 const pauseLabel = element('#pause-label')
 const mute = element('#mute')
+const music = element('#music')
 const keycaps = new Map([...document.querySelectorAll('kbd[data-code]')].map(el => [el.getAttribute('data-code'), el]))
 
 function diagnostics(s: State, fps: number) {
@@ -45,6 +48,9 @@ export function start(solo = false) {
   const clock = new FixedClock()
   const controls = new Controls()
   const audio = new GameAudio()
+  const jukebox = createJukebox(setMuted)
+  const { dialog } = jukebox
+  let frozen: Animation[] = []
   const opening = new Opening()
   const { setup } = opening
   const hud = new Hud(element('#hud'))
@@ -78,7 +84,7 @@ export function start(solo = false) {
     lastFrame = undefined
     redraw = true
     clearInput()
-    audio.suspend(paused || document.hidden)
+    audio.suspend(paused || dialog.open || document.hidden)
   }
 
   function setPaused(value: boolean) {
@@ -88,8 +94,9 @@ export function start(solo = false) {
     resetTime()
   }
 
-  function scene(name: string) {
+  function scene(name: Scene) {
     document.body.dataset.scene = name
+    music.title = name === 'shop' ? 'Original NES soundtrack' : 'Original NES soundtrack (J)'
     audio.setScene(name)
   }
 
@@ -122,13 +129,32 @@ export function start(solo = false) {
     }
   }
 
-  function toggleMute() {
-    muted = !muted
+  function setMuted(value: boolean) {
+    muted = value
     mute.ariaPressed = String(muted)
-    mute.title = muted ? 'Unmute sound' : 'Mute sound'
+    mute.ariaLabel = mute.title = muted ? 'Unmute sound' : 'Mute sound'
     audio.mute(muted)
-    if (!muted) audio.unlock()
+    jukebox.mute(muted)
+    if (!muted && !dialog.open) audio.unlock()
     mute.blur()
+  }
+
+  // Keep the player's manual pause independent of the modal. The game audio
+  // context holds its exact position while the jukebox uses its own clock.
+  function toggleMusic() {
+    if (dialog.open) {
+      jukebox.hide()
+      music.blur()
+      for (const anim of frozen) anim.play()
+      frozen = []
+      resetTime()
+      if (!paused && !document.hidden) audio.unlock()
+    } else {
+      frozen = document.getAnimations().filter(a => a.playState === 'running')
+      for (const anim of frozen) anim.pause()
+      jukebox.show()
+      resetTime()
+    }
   }
 
   function onKey(event: KeyboardEvent) {
@@ -142,11 +168,17 @@ export function start(solo = false) {
       keycaps.get(code)?.classList.remove('down')
       return
     }
-    if (event.target === mute && (key === 'Enter' || key === ' ')) return
-    if (code === 'KeyM' && setup.scene !== 'shop') {
-      if (!repeat) toggleMute()
+    if ((event.target === mute || event.target === music) && (key === 'Enter' || key === ' ')) return
+    if ((code === 'KeyJ' && (dialog.open || setup.scene !== 'shop')) || (dialog.open && code === 'Escape')) {
+      event.preventDefault()
+      if (!repeat) toggleMusic()
       return
     }
+    if (code === 'KeyM' && (dialog.open || setup.scene !== 'shop')) {
+      if (!repeat) setMuted(!muted)
+      return
+    }
+    if (dialog.open) return
     if (!repeat) audio.unlock()
     if (setup.scene !== 'grid') {
       if (/^(?:[a-zA-Z_ ]|Enter|Escape|Backspace|Arrow(?:Up|Down|Left|Right))$/.test(key)) {
@@ -193,7 +225,7 @@ export function start(solo = false) {
   function frame(now: number) {
     const elapsed = lastFrame === undefined ? 0 : Math.max(0, now - lastFrame)
     lastFrame = now
-    if (!document.hidden) {
+    if (!document.hidden && !dialog.open) {
       if (setup.scene !== 'grid') {
         if (opening.advance(elapsed)) showCard()
       } else if (!paused || redraw) {
@@ -213,11 +245,20 @@ export function start(solo = false) {
   window.addEventListener('keydown', onKey)
   window.addEventListener('keyup', onKey)
   window.addEventListener('blur', clearInput)
-  document.addEventListener('visibilitychange', resetTime)
-  window.addEventListener('pointerdown', event => {
-    if (!mute.contains(event.target as Node)) audio.unlock()
+  document.addEventListener('visibilitychange', () => {
+    resetTime()
+    jukebox.visibility()
   })
-  mute.addEventListener('click', toggleMute)
+  window.addEventListener('pointerdown', event => {
+    if (!dialog.open && !mute.contains(event.target as Node) && !music.contains(event.target as Node)) audio.unlock()
+  })
+  mute.addEventListener('click', () => setMuted(!muted))
+  music.addEventListener('click', toggleMusic)
+  element('#close-music').addEventListener('click', toggleMusic)
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault()
+    toggleMusic()
+  })
   element('#scene').addEventListener('click', event => {
     if (event.target instanceof Element) menuAction(event.target)
   })

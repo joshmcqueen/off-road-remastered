@@ -39,6 +39,7 @@ const stats = () => page.locator('aside pre').textContent()
 const timer = () => page.locator('#timer').textContent()
 const scene = async expected => assert.equal(await page.getAttribute('body', 'data-scene'), expected)
 const nameIs = async name => assert.equal(await page.textContent('#driver-name'), '“' + name + '”')
+const jukebox = page.locator('#jukebox[open]')
 
 async function identity(name, country) {
   assert.equal(await page.textContent('#driver'), name)
@@ -183,6 +184,27 @@ async function hide(value) {
   await advance(0)
 }
 
+async function previewMusic() {
+  await page.locator('#music').click()
+  await jukebox.waitFor()
+  const tracks = jukebox.locator('.pick')
+  assert.equal(await tracks.count(), 19)
+  const preview = await jukebox.locator('audio').elementHandle()
+  assert.ok(await preview.evaluate(audio => audio.paused))
+  await tracks.filter({hasText:'Fandango'}).click()
+  // The media clock runs independently of our manually advanced game clock.
+  await page.waitForFunction(audio => audio.currentTime > 0, preview, {polling:50})
+  assert.equal(Math.round(await preview.evaluate(audio => audio.duration)), 74)
+  await capture('jukebox')
+  await advance(360)
+  await scene('title')
+  await press('Escape')
+  await jukebox.waitFor({state:'hidden'})
+  await advance(0)
+  assert.ok(await preview.evaluate(audio => audio.paused))
+  await scene('title')
+}
+
 async function opening() {
   await deterministicClock()
   await advance(60)
@@ -195,6 +217,7 @@ async function opening() {
   await advance(180)
   await scene('title')
   await capture('title')
+  await previewMusic()
   await advance(300)
   await scene('players')
   await advance(600)
@@ -211,6 +234,7 @@ async function opening() {
   await press('Enter')
   await scene('shop')
   await page.keyboard.type('jos')
+  assert.ok(await jukebox.isHidden())
   await press('Enter')
   await scene('shop')
   await nameIs('JOS')
@@ -271,9 +295,24 @@ async function race() {
   await press('f')
   await capture('race')
 
+  // Open mid-drive. Space can activate a track but must never spend a nitro.
+  await press('j')
+  await jukebox.waitFor()
+  await jukebox.locator('.pick').first().focus()
+  await press('Space')
+  await press('r')
+  await advance(180)
+  await scene('race')
+  assert.equal(await timer(), '0:01.00')
+  await page.locator('#close-music').click()
+  await jukebox.waitFor({state:'hidden'})
+  await advance(0)
+  assert.equal(await page.locator('kbd.down').count(), 0)
+
   // Let the pack clear the first bend. Collect the bag after it appears.
   await up('w')
   await advance(540)
+  assert.equal(await count(), 25)
   assert.equal(await page.textContent('#cash'), '$0')
   assert.equal(await timer(), '0:10.00')
   await shot('moneybag')
@@ -293,6 +332,15 @@ async function race() {
   await advance(180)
   assert.equal(await timer(), '0:13.00')
   assert.ok(parked.equals(await page.screenshot()), 'field moved while paused')
+  await press('j')
+  await jukebox.waitFor()
+  await press('j')
+  await jukebox.waitFor({state:'hidden'})
+  await advance(0)
+  await advance(60)
+  assert.ok(await page.locator('#pause').isVisible())
+  assert.equal(await timer(), '0:13.00')
+  console.log('Jukebox playback, frozen title and race, input isolation and prior pause passed.')
   await press('Escape')
   await advance(0)
   await advance(1020)

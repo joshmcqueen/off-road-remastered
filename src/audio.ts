@@ -1,14 +1,12 @@
+import { Score, type Scene } from './music.ts'
 import type { State } from './types.ts'
 
-// Render the score in memory, once per arrangement. A looping buffer keeps the
-// band in time even when WebGL compiles shaders or a frame takes several beats.
 const rate = 24000
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 const samples = (seconds: number) => Math.round(rate * seconds)
 type Clip = Float32Array<ArrayBuffer>
 
-// Triangle body, variable-width pulse, and a filtered noise channel. The same
-// voices make the drum kit (fast pitch drops), tyre grit and menu bleeps.
+// The motor, impacts and menu cues are independent of the cartridge music.
 function voice(seconds: number, from: number, to: number, width: number, noise = 0): Clip {
   const wave = new Float32Array(samples(seconds))
   let phase = 0, low = 0, seed = 23
@@ -33,108 +31,6 @@ function voice(seconds: number, from: number, to: number, width: number, noise =
 
 const kick = voice(0.19, 161, 30, 0, 0.045)
 const snare = voice(0.17, 235, 116, 0.3, 0.77)
-const hat = voice(0.06, 7000, 4000, 0.5, 0.83)
-
-// Eight eighth-note slots per bar. Zero leaves a rest, -1 ties the last note.
-// The title's climbing E riff returns in the bridge of the race arrangement.
-type Bar = [bass: number[], lead: number[]]
-const riff: Bar = [[40, 0, 40, 42, 42, 43, 0, 43], [0, 0, 0, 0, 0, 0, 71, 74]]
-const answer: Bar = [[45, 45, 0, 47, 47, 48, 0, 47], [76, -1, 0, 74, 71, -1, 69, 67]]
-const turnaround: Bar = [[47, 54, 47, 54, 59, 57, 54, 51], [71, -1, 69, 66, 63, -1, 66, 71]]
-const menu: Bar[] = [
-  riff, answer, riff,
-  [[45, 0, 45, 47, 48, 49, 50, 51], [76, -1, 79, 78, 76, -1, 0, 74]],
-  [[40, 52, 40, 43, 45, 40, 47, 52], [71, 0, 71, 74, 71, -1, 0, 67]],
-  [[45, 52, 45, 55, 57, 52, 55, 52], [69, -1, 72, 76, 79, -1, 76, 74]],
-  [[48, 55, 48, 55, 50, 57, 50, 57], [72, 0, 76, 79, 78, -1, 74, 72]],
-  turnaround,
-  [[40, 47, 43, 52, 40, 47, 43, 52], [64, -1, -1, 67, 71, -1, 74, 76]],
-  [[45, 52, 48, 57, 45, 52, 48, 57], [79, -1, -1, 76, 74, 72, 69, 0]],
-  [[43, 50, 47, 55, 43, 50, 47, 55], [71, 74, 71, 0, 67, 69, 71, 74]],
-  [[50, 57, 54, 50, 47, 54, 51, 47], [78, -1, -1, 74, 75, -1, 71, 0]],
-  riff, answer,
-  [[52, 50, 49, 47, 45, 43, 42, 40], [76, 74, 73, 71, 69, 67, 66, 64]],
-  turnaround,
-]
-const race: Bar[] = [
-  [[40, 47, 43, 52, 40, 47, 43, 52], []],
-  [[45, 52, 49, 57, 45, 52, 48, 57], [0, 0, 0, 0, 0, 0, 69, 72]],
-  [[43, 50, 47, 55, 43, 50, 47, 55], [71, -1, 67, 0, 62, 0, 67, 71]],
-  [[47, 54, 50, 59, 47, 54, 51, 59], [74, -1, -1, 71, 75, -1, 0, 71]],
-  [[40, 47, 52, 40, 50, 40, 47, 40], [76, 76, 0, 71, 74, -1, 76, 79]],
-  [[45, 52, 57, 45, 55, 45, 52, 45], [81, -1, 79, 76, 0, 74, 72, 69]],
-  [[48, 55, 60, 48, 50, 57, 62, 50], [67, -1, 72, 76, 74, -1, -1, 72]],
-  turnaround, riff, answer, riff,
-  [[45, 0, 52, 49, 47, 0, 54, 51], [76, -1, 0, 73, 75, -1, 0, 78]],
-  [[48, 55, 52, 48, 55, 52, 48, 55], [79, -1, -1, 76, 72, -1, 76, 79]],
-  [[50, 57, 54, 50, 57, 54, 50, 57], [78, -1, -1, 74, 69, -1, 74, 78]],
-  [[40, 47, 43, 52, 40, 47, 43, 52], [76, -1, 74, 71, 67, 0, 71, 74]],
-  [[47, 54, 47, 54, 47, 50, 51, 54], [78, -1, 74, 71, 66, 0, 63, 66]],
-]
-const fanfare: Bar[] = [
-  [[43, 0, 50, 0, 55, 55, 0, 55], [0, 0, 0, 0, 79, 79, 0, 79]],
-  [[43, 0, 50, 0, 55, 52, 48, 0], [79, -1, 0, 0, 79, 76, 72, 0]],
-  [[48, 55, 60, -1, -1, -1], [76, 79, 84, -1, -1, -1]],
-]
-const intro: Bar[] = [
-  [[40, 40, 0, 43, 45, 47, 50, 51], [64, 64, 0, 67, 69, 71, 74, 75]],
-  [[52, -1, -1, -1], [76, -1, -1, -1, -1, -1]],
-]
-const grid: Bar[] = [[[40, 47, 43, 52, 40, 47, 43, 52], []]]
-const songs = { menu, race, qualifying: fanfare, race1: intro, grid }
-type Song = keyof typeof songs
-
-function arrange(context: AudioContext, song: Song) {
-  const bars = songs[song]
-  const pace = song === 'grid' ? 1.5 / 8 : song === 'race' ? 0.15625 : 1 / 6
-  const buffer = context.createBuffer(2, samples(bars.length * 8 * pace), rate)
-  const left = buffer.getChannelData(0), right = buffer.getChannelData(1)
-  const notes = new Map<number, Clip>()
-  function mix(clip: Clip, beat: number, gain: number, pan = 0) {
-    const offset = samples(beat * pace)
-    for (let i = 0; i < clip.length && i + offset < left.length; i++) {
-      left[i + offset] += clip[i] * gain * (1 - pan)
-      right[i + offset] += clip[i] * gain * (1 + pan)
-    }
-  }
-  function part(track: number[], start: number, lead: boolean) {
-    track.forEach((pitch, i) => {
-      if (pitch < 1) return
-      let length = 1
-      while (track[i + length] === -1) length++
-      const key = pitch * 100 + length * 2 + Number(lead)
-      let note = notes.get(key)
-      if (!note) {
-        const f = hz(pitch)
-        note = voice((length - 0.12) * pace, f, f, lead ? 0.24 : 0.52)
-        notes.set(key, note)
-      }
-      if (lead) {
-        mix(note, start + i, 0.092, -0.18)
-        mix(note, start + i + 1.5, 0.026, 0.7)
-      } else mix(note, start + i, 0.15)
-    })
-  }
-  bars.forEach(([bass, lead], index) => {
-    const start = index * 8
-    part(bass, start, false)
-    part(lead, start, true)
-    if (song === 'race1' || song === 'qualifying') {
-      part(lead.map(n => n > 0 ? n - 12 : n), start, true)
-    }
-    for (let i = 0; i < 8; i++) {
-      const beat = start + i
-      if (i === 0 || i === 4 || (i === 3 && index % 2)) mix(kick, beat, 0.29)
-      if (i % 4 === 2) mix(snare, beat, 0.215, -0.11)
-      if ((index % 4 === 3 || song === 'grid') && i >= 5) {
-        if (i !== 6) mix(snare, beat, 0.18)
-        mix(snare, beat + 0.5, 0.105)
-      }
-      mix(hat, beat + 0.5, i % 2 ? 0.048 : 0.09, 0.39)
-    }
-  })
-  return buffer
-}
 
 // A pair of slightly uneven exhaust pulses per cycle. The dry motor, scratch
 // of the tyres and idle ripple all loop. Only their rate and level change.
@@ -180,9 +76,8 @@ interface Channel {
 class Mixer {
   private context = new AudioContext({ latencyHint: 'interactive' })
   private master = this.context.createGain()
-  private music?: Channel
-  private song?: Song
-  private scores = new Map<Song, AudioBuffer>()
+  private limiter = this.context.createDynamicsCompressor()
+  private score = new Score(this.context, this.master)
   private clips = new Map<Clip, AudioBuffer>()
   private motor: Channel
   private skid: Channel
@@ -190,12 +85,12 @@ class Mixer {
 
   constructor(muted = false) {
     // A little headroom for overlapping stacked nitros and landing thumps.
-    const limiter = this.context.createDynamicsCompressor()
+    const limiter = this.limiter
     limiter.threshold.value = -9
     limiter.knee.value = 8
     limiter.ratio.value = 8
     this.master.gain.value = muted ? 0 : 1
-    this.master.connect(limiter).connect(this.context.destination)
+    limiter.connect(this.master).connect(this.context.destination)
     this.motor = this.play(this.sample(engine(false)), 0, true)
     this.skid = this.play(this.sample(engine(true)), 0, true)
   }
@@ -216,7 +111,7 @@ class Mixer {
     mixer.gain.value = gain
     source.buffer = buffer
     source.loop = loop
-    source.connect(mixer).connect(this.master)
+    source.connect(mixer).connect(this.limiter)
     source.start(this.context.currentTime + delay)
     return {source, level: mixer.gain}
   }
@@ -232,25 +127,9 @@ class Mixer {
     }
   }
 
-  scene(scene: string) {
-    const song = scene === 'credits' ? undefined :
-      scene === 'grid' || scene === 'race' || scene === 'race1' || scene === 'qualifying' ? scene : 'menu'
+  scene(scene: Scene) {
+    this.score.scene(scene)
     const now = this.context.currentTime
-    if (song !== this.song || song === 'grid') {
-      this.music?.level.setTargetAtTime(0, now, 0.018)
-      this.music?.source.stop(now + 0.12)
-      this.music = undefined
-      this.song = song
-      if (song) {
-        let buffer = this.scores.get(song)
-        if (!buffer) {
-          buffer = arrange(this.context, song)
-          this.scores.set(song, buffer)
-        }
-        const driving = song === 'race'
-        this.music = this.play(buffer, driving ? 0.74 : 1, driving || song === 'menu')
-      }
-    }
     if (scene === 'race') this.cue('launch')
     else {
       this.motor.level.setTargetAtTime(scene === 'grid' ? 0.16 : 0, now, 0.05)
@@ -284,7 +163,7 @@ class Mixer {
 /** Constructing this facade is silent. Only a gesture may create a context. */
 export class GameAudio {
   private mixer?: Mixer
-  private scene = 'credits'
+  private scene: Scene = 'credits'
   private muted = false
   private paused = false
   private hits = 0
@@ -317,7 +196,7 @@ export class GameAudio {
     this.mixer?.mute(muted)
   }
 
-  setScene(scene: string) {
+  setScene(scene: Scene) {
     if (scene === 'grid') {
       this.hits = 0
       this.nitros = 25

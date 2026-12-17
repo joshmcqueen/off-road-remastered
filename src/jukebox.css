@@ -1,0 +1,427 @@
+#jukebox {
+  --bg: #101113;
+  --lit: #bdfb51;
+  --muted: #a1a5ad;
+  --line: #282a30;
+  --white: #f5f6f6;
+  --mono: ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --sport: "Russo One","Arial Black",sans-serif;
+  --gap: clamp(38px,5.4vw,80px);
+  margin: 0;
+  color: var(--white);
+  background: var(--bg);
+  font: 15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  overscroll-behavior: contain;
+  --bar: 80px;
+}
+#jukebox a, #jukebox button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent }
+#jukebox a { text-decoration: none }
+#jukebox button { font: inherit; padding: 0; background: none; border: 0 }
+#jukebox :focus-visible { outline: 2px solid var(--lit); outline-offset: 3px }
+#jukebox button, #jukebox a { touch-action: manipulation }
+#jukebox svg.ico {
+  display: block;
+  height: 22px;
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+#jukebox header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+#jukebox #close-music {
+  display: flex;
+  align-items: center;
+  color: var(--lit);
+  font-size: 14px;
+  font-weight: 600;
+  gap: 4px;
+  white-space: nowrap;
+  padding: 9px 12px 9px 6px;
+  border: 1px solid #bdfb5155;
+  border-radius: 6px;
+}
+#jukebox #close-music:hover { background: #bdfb5117 }
+#jukebox #close-music svg { width: 17px; height: 17px }
+@media (max-width: 940px) {
+  #jukebox .top .format { display: none }
+  #jukebox #close-music { margin-left: auto }
+}
+@media (max-width: 580px) {
+  #jukebox .caption, #jukebox #close-music span { display: none }
+}
+#jukebox .wrap { width: min(1136px,90%); margin: auto }
+#jukebox .top { display: flex; align-items: center; gap: 20px; height: var(--bar) }
+#jukebox h1, #jukebox h2, #jukebox p { margin: 0 }
+#jukebox .brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transform: skewX(-11deg);
+  margin-left: 3px;
+  font: 22px/1 var(--sport);
+  letter-spacing: -.6px;
+}
+#jukebox .flag {
+  display: block;
+  background: conic-gradient(var(--lit) 25%, transparent 0 50%,var(--lit) 0 75%,transparent 0) 0 0/14px 14px;
+  width: 35px;
+  height: 21px;
+}
+#jukebox .caption, #jukebox .format, #jukebox .eyebrow, #jukebox .columns, #jukebox .subtitle, #jukebox .time, #jukebox .rom, #jukebox .num, #jukebox .stamp, #jukebox .bar-note {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+#jukebox .caption, #jukebox .format, #jukebox .eyebrow, #jukebox .columns {
+  text-transform: uppercase;
+}
+#jukebox .caption {
+  padding-left: 20px;
+  line-height: 20px;
+  border-left: 1px solid #3f4247;
+  letter-spacing: .1em;
+  color: #c9cbd0;
+}
+#jukebox .format {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 11px;
+  color: var(--muted);
+}
+#jukebox .format i { width: 3px; height: 3px; background: #72747b; border-radius: 50% }
+#jukebox .album {
+  display: grid;
+  grid-template-columns: minmax(0,43fr) minmax(0,57fr);
+  gap: var(--gap);
+  padding: clamp(30px,5vh,60px) 0 54px;
+  align-items: start;
+}
+#jukebox .deck { position: sticky; top: calc(var(--bar) + 26px); min-width: 0 }
+#jukebox .art {
+  isolation: isolate;
+  position: relative;
+  aspect-ratio: 1.24;
+  overflow: hidden;
+  background: #102d99;
+  border-radius: 9px;
+  box-shadow: 0 16px 34px #0003;
+}
+#jukebox .scene, #jukebox .art:after { position: absolute; inset: 0; width: 100%; height: 100% }
+#jukebox .art img { position: absolute; display: block; height: auto }
+#jukebox .art .logo {
+  width: 55%;
+  left: 4%;
+  top: 5%;
+  transform: rotate(-5deg);
+  filter: drop-shadow(2px 5px #060b29b3);
+}
+#jukebox .art .truck { position: absolute; width: 90%; right: 1.8%; bottom: 0 }
+#jukebox .art .truck:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #02030b;
+  clip-path: polygon(7% 49%,9% 44%,18.5% 38%,20% 34%,23% 29%,27% 27%,28.4% 18%,33% 15%,38% 12%,44% 7%,51% 4%,61% 3.8%,67.5% 5%,71.5% 7%,77% 5%,86% 3%,90% 4%,91% 9%,94.6% 11%,94% 17%,91.6% 20.8%,89.5% 22%,89% 24%,93% 28%,95.7% 34%,96% 41%,94.5% 49%,91% 54%,87% 55%,83.5% 53%,79.2% 49%,76% 49%,73% 58%,68% 63%,61% 64%,56% 59%,54% 52%,46% 59%,41% 65%,35% 68%,30% 77%,27% 83%,22% 85%,16% 82%,13% 72%,9.5% 65%);
+}
+#jukebox .art .truck img { width: 100%; position: relative; mix-blend-mode: screen }
+#jukebox .art:after {
+  content: "";
+  box-shadow: inset 0 0 0 1px #ffffff21;
+  pointer-events: none;
+  border-radius: 9px;
+}
+#jukebox .label { display: flex; align-items: center; gap: 10px; margin-top: 27px }
+#jukebox .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--lit);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .12em;
+}
+#jukebox .eyebrow span { color: #555a61 }
+#jukebox h2 { font-family: var(--sport); font-weight: 400 }
+#jukebox #current {
+  font-size: clamp(25px,2.55vw,35px);
+  line-height: 1.16;
+  letter-spacing: -.025em;
+  margin-top: 7px;
+}
+#jukebox .save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px solid #393b41;
+  font: 600 12px var(--mono);
+  margin-left: auto;
+}
+#jukebox .save svg.ico { width: 16px; height: 16px }
+#jukebox .save:hover { color: var(--lit); border-color: currentColor }
+#jukebox .wave { position: relative; margin: 19px 0 6px; height: 54px }
+#jukebox #wave { display: block; width: 100%; height: 100% }
+#jukebox #seek { position: absolute; width: 100%; height: 100%; inset: 0; cursor: pointer; margin: 0; opacity: 0 }
+#jukebox .wave:focus-within { outline: 1px solid var(--lit); outline-offset: 4px }
+#jukebox .time {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+#jukebox #elapsed { color: var(--white) }
+#jukebox .bar-note { font-size: 11px; letter-spacing: 0; color: #9a9fa8 }
+#jukebox .controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin-top: 20px;
+  gap: 7px;
+}
+#jukebox .transport, #jukebox .level { display: flex; align-items: center }
+#jukebox .transport { gap: clamp(12px,1.5vw,25px) }
+#jukebox .controls button { display: grid; place-items: center; width: 36px; height: 40px }
+#jukebox .controls button:hover, #jukebox .controls button[aria-pressed=true] { color: var(--lit) }
+#jukebox #toggle {
+  background: var(--lit);
+  color: #0b1103;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  transition: transform .15s;
+}
+#jukebox #toggle:hover { transform: scale(1.055); background: #ceff7a }
+#jukebox #toggle:active { transform: scale(.98) }
+#jukebox #toggle svg { width: 28px; height: 28px }
+#jukebox .level { justify-content: end; gap: 4px }
+#jukebox #preview-mute svg, #jukebox #repeat svg { width: 20px; height: 20px }
+#jukebox #repeat, #jukebox #preview-mute { color: #afb3bb }
+#jukebox #repeat:hover, #jukebox #preview-mute:hover, #jukebox #repeat[aria-pressed=true] { color: var(--lit) }
+#jukebox #volume {
+  cursor: pointer;
+  margin: 0;
+  width: clamp(45px,5.1vw,78px);
+  height: 4px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(to right,#e4e6ea var(--vol,80%),#41434a var(--vol,80%));
+  border-radius: 4px;
+}
+#jukebox #volume::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border-radius: 100%;
+}
+#jukebox #volume::-moz-range-thumb { border: 0; width: 10px; height: 10px; background: white; border-radius: 100% }
+#jukebox #notice { color: #ffd780; font-size: 13px; text-align: center; margin-top: 10px }
+#jukebox .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 1px 0 23px }
+#jukebox .head h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.02em }
+#jukebox .subtitle { color: var(--muted); font-size: 12px; margin-top: 6px; letter-spacing: 0 }
+#jukebox nav { display: flex; gap: 4px; border: 1px solid #303238; padding: 4px; border-radius: 8px }
+#jukebox nav button {
+  border-radius: 4px;
+  padding: 7px 13px;
+  color: #b5b8c0;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 550;
+}
+#jukebox nav button[aria-pressed=true] { background: #35373d; color: #fff }
+#jukebox nav button:hover { color: #fff }
+#jukebox .rows { display: grid; --cols: 50px minmax(0,1fr) 71px 62px }
+#jukebox .columns, #jukebox .line { display: grid; grid-template-columns: minmax(0,1fr) 48px }
+#jukebox .columns {
+  white-space: nowrap;
+  font-size: 10px;
+  letter-spacing: .12em;
+  font-weight: 500;
+  color: #9da0aa;
+  align-items: center;
+  height: 32px;
+}
+#jukebox .columns>div, #jukebox .pick {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 10px;
+  align-items: center;
+}
+#jukebox .columns span:first-child, #jukebox .num, #jukebox .rom, #jukebox .columns span:nth-child(3) {
+  text-align: center;
+}
+#jukebox .stamp, #jukebox .columns span:nth-child(4) { text-align: right; padding-right: 6px }
+#jukebox .line { position: relative; align-items: stretch; border-top: 1px solid var(--line); min-height: 53px }
+#jukebox .line:last-child { border-bottom: 1px solid var(--line) }
+#jukebox .line:hover { background: #ffffff06 }
+#jukebox .pick { text-align: left }
+#jukebox .pick:focus-visible, #jukebox .down:focus-visible { outline-offset: -3px }
+#jukebox .num, #jukebox .rom, #jukebox .stamp { font-size: 13px; letter-spacing: 0; color: var(--muted) }
+#jukebox .rom { color: #9297a0; font-size: 12px }
+#jukebox .name { font-size: 15px; font-weight: 550; letter-spacing: .002em }
+#jukebox .stamp { color: #bfc2c8 }
+#jukebox .down { display: grid; place-items: center; color: #9398a3 }
+#jukebox .down svg.ico { width: 17px; height: 17px; stroke-width: 1.7 }
+#jukebox .down:hover { color: var(--lit) }
+#jukebox .line[aria-current=true] { background: #bdfb5112; box-shadow: inset 3px 0 var(--lit) }
+#jukebox .line[aria-current=true] :is(.name,.num,.stamp) { color: var(--lit) }
+#jukebox .num { display: grid; place-items: center; min-height: 26px }
+#jukebox .num svg.ico { height: 17px; width: 17px }
+#jukebox .num .hover, #jukebox .num .signal, #jukebox .line:hover .num .index, #jukebox .line:hover .num .signal, #jukebox .line[aria-current=true] .num .index {
+  display: none;
+}
+#jukebox .line:hover .num .hover, #jukebox .line[aria-current=true]:not(:hover) .num .signal { display: block }
+#jukebox .signal { width: 17px; height: 16px; position: relative }
+#jukebox .signal i {
+  position: absolute;
+  bottom: 1px;
+  width: 3px;
+  background: currentColor;
+  height: 62%;
+  left: 1px;
+}
+#jukebox .signal i:nth-child(2) { left: 7px; height: 100%; animation-delay: -.18s }
+#jukebox .signal i:last-child { left: 13px; height: 42%; animation-delay: -.42s }
+@media (prefers-reduced-motion:no-preference) {
+  #jukebox.playing .signal i {
+    transform-origin: bottom;
+    animation-name: meter-bounce;
+    animation-duration: .6s;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+    animation-timing-function: ease-in-out;
+  }
+}
+@keyframes meter-bounce {
+  0% { transform: scaleY(.35) }
+  50% { transform: scaleY(1) }
+  100% { transform: scaleY(.62) }
+}
+@media (min-width:841px) and (max-height:800px) {
+  #jukebox { --bar: 65px }
+  #jukebox .album { padding-top: 25px }
+  #jukebox .art { aspect-ratio: 1.43 }
+  #jukebox .art .truck { width: 82% }
+  #jukebox .art .logo { width: 48% }
+  #jukebox .label { margin-top: 20px }
+  #jukebox .wave { height: 42px; margin: 16px 0 5px }
+  #jukebox .controls { margin-top: 16px }
+}
+@media (min-width:841px) and (max-height:640px) {
+  #jukebox .deck { position: static }
+}
+@media (max-width:1000px) {
+  #jukebox .wrap { width: 92% }
+  #jukebox .rows { --cols: 42px minmax(0,1fr) 52px 53px }
+  #jukebox .format { gap: 9px }
+  #jukebox .level { gap: 1px }
+  #jukebox #volume { width: 45px }
+  #jukebox nav button { padding: 7px 10px }
+}
+@media (max-width:840px) {
+  #jukebox .wrap { max-width: 640px; width: calc(100% - 38px) }
+  #jukebox { --bar: 63px }
+  #jukebox .top { gap: 14px }
+  #jukebox .brand { font-size: 18px; gap: 11px }
+  #jukebox .caption { font-size: 10px; padding-left: 14px; letter-spacing: .04em }
+  #jukebox .format { display: none }
+  #jukebox .album { display: block; padding: 0 0 30px }
+  #jukebox .deck {
+    display: grid;
+    grid-template-columns: 132px minmax(0,1fr);
+    column-gap: 20px;
+    z-index: 2;
+    top: var(--bar);
+    background: var(--bg);
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #jukebox .art { align-self: center; grid-row: 1/4; aspect-ratio: 1.1 }
+  #jukebox .art .truck { bottom: 2% }
+  #jukebox .art .logo { width: 63%; top: 7% }
+  #jukebox .label { margin: 0; min-width: 0 }
+  #jukebox .eyebrow { font-size: 10px; gap: 7px }
+  #jukebox #current { font-size: 23px; margin-top: 4px }
+  #jukebox .wave { height: 32px; margin: 12px 0 3px }
+  #jukebox .time, #jukebox .bar-note { font-size: 10px }
+  #jukebox .controls { grid-column: 1/-1; margin-top: 14px }
+  #jukebox #toggle { width: 48px; height: 48px }
+  #jukebox #toggle svg { width: 23px; height: 23px }
+  #jukebox .transport { gap: 20px }
+  #jukebox #volume { width: 64px }
+  #jukebox .level { gap: 5px }
+  #jukebox .head { margin: 23px 0 12px }
+  #jukebox .head h2 { font-size: 21px }
+  #jukebox .subtitle { font-size: 11px; margin-top: 3px }
+}
+@media (max-width:520px) {
+  #jukebox .wrap { width: calc(100% - 32px) }
+  #jukebox { --bar: 54px }
+  #jukebox .top { gap: 10px }
+  #jukebox .brand { font-size: 16px; gap: 9px }
+  #jukebox .flag { background-size: 10px 10px; width: 25px; height: 15px }
+  #jukebox .caption { font-size: 9px; padding-left: 10px }
+  #jukebox .deck { grid-template-columns: 82px minmax(0,1fr); column-gap: 14px; padding: 14px 0 }
+  #jukebox .label { grid-column: 2; align-self: center }
+  #jukebox #current { font-size: 21px }
+  #jukebox .eyebrow { font-size: 9px; letter-spacing: .06em }
+  #jukebox .art { grid-row: 1; aspect-ratio: 1.08; border-radius: 4px }
+  #jukebox .save { border: 0; padding: 10px 6px }
+  #jukebox .save span { display: none }
+  #jukebox .save svg.ico { width: 19px; height: 19px }
+  #jukebox .wave, #jukebox .time { grid-column: 1/-1 }
+  #jukebox .wave { height: 31px; margin-top: 9px }
+  #jukebox .controls { margin-top: 10px }
+  #jukebox #volume { display: none }
+  #jukebox .columns, #jukebox .line { grid-template-columns: minmax(0,1fr) 39px }
+  #jukebox .rows { --cols: 35px minmax(0,1fr) 42px 41px }
+  #jukebox .name { font-size: 14px }
+  #jukebox .num, #jukebox .stamp { font-size: 12px }
+  #jukebox .rom { font-size: 11px }
+  #jukebox .columns>div, #jukebox .pick { gap: 5px }
+  #jukebox .stamp, #jukebox .columns span:nth-child(4) { padding-right: 0 }
+  #jukebox .columns { font-size: 9px; letter-spacing: .04em }
+  #jukebox .head { margin-top: 20px }
+  #jukebox .line { min-height: 51px }
+  #jukebox nav button { font-size: 12px; padding: 7px 9px }
+}
+@media (max-width:365px) {
+  #jukebox .caption { font-size: 8px }
+  #jukebox .brand { font-size: 14px }
+  #jukebox .columns { font-size: 8px; letter-spacing: 0 }
+  #jukebox .rows { --cols: 31px minmax(0,1fr) 33px 36px }
+  #jukebox .wrap { width: calc(100% - 22px) }
+  #jukebox .name { font-size: 13px }
+  #jukebox .eyebrow { gap: 4px }
+  #jukebox .save { padding: 7px 2px }
+  #jukebox .subtitle { font-size: 10px }
+  #jukebox nav button { padding: 6px }
+  #jukebox .head h2 { font-size: 20px }
+}
+@media (max-width:840px) and (max-height:565px) {
+  #jukebox .deck { position: relative; top: 0 }
+}

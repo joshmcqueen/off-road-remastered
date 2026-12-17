@@ -35,6 +35,90 @@
       </g>
     </svg>
   </button>
+  <button type="button" id="music" aria-label="Open soundtrack" aria-haspopup="dialog" aria-controls="jukebox" title="Original NES soundtrack (J)">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M9 3.8 21 2v14.2A3.9 3.9 0 1 1 18.5 13V7.3l-9 1.4V18A3.9 3.9 0 1 1 7 14.6V4.2Z"/>
+    </svg>
+    <span>Music</span><kbd>J</kbd>
+  </button>
+  <dialog id="jukebox" aria-label="Super Off Road soundtrack">
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+     <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4Q6 1.8 8 3l13 8q1.6 1 0 2L8 21q-2 1.2-2-1Z"/></symbol>
+     <symbol id="i-pause" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="5" y="3" width="5" height="18" rx="1"/><rect x="14" y="3" width="5" height="18" rx="1"/></g></symbol>
+     <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M5 5l11 7-11 7Z"/><path stroke-width="3" d="M19 5v14"/></symbol>
+     <symbol id="i-back" viewBox="0 0 24 24"><path fill="currentColor" d="M19 5 8 12l11 7Z"/><path stroke-width="3" d="M5 5v14"/></symbol>
+     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m15 2 4 4-4 4M3 12v-2q0-4 4-4h12M9 22l-4-4 4-4m12-2v2q0 4-4 4H5"/></symbol>
+     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q3.6 4 0 8m3-11q6 7 0 14"/></symbol>
+     <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m-6 0 6-6"/></symbol>
+    </defs></svg>
+    <header class="jukebox-bar">
+     <div class="wrap top">
+      <h1 class="brand"><span class="flag"></span>SUPER OFF ROAD</h1>
+      <div class="caption">Original NES Soundtrack</div>
+      <div class="format">WAV<i></i>48 kHz<i></i>16 bit<i></i>Mono</div>
+      <button id="close-music" type="button" title="Return to game (Esc)" aria-label="Return to game"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Back<span> to game</span></button>
+     </div>
+    </header>
+    <div class="wrap album">
+    <section aria-label="Audio player" class="deck">
+     <div class="art" aria-hidden="true">
+      <svg class="scene" viewBox="0 0 600 480" preserveAspectRatio="none">
+       <defs>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#07124a"/><stop offset=".39" stop-color="#163bc0"/><stop offset=".72" stop-color="#8373fa"/><stop offset=".93" stop-color="#ff8e53"/></linearGradient>
+        <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff89e"/><stop offset=".33" stop-color="#ffb947"/><stop offset=".68" stop-color="#ff4649"/><stop offset="1" stop-color="#ff3184"/></linearGradient>
+        <pattern id="grid" width="90" height="90" patternUnits="userSpaceOnUse" patternTransform="rotate(-13) skewX(-22)"><path fill="#273899" d="M0 0h45v45H0zM45 45h45v45H45z"/></pattern>
+        <pattern id="halftone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)"><circle cx="2" cy="2" r=".95" fill="#02051c"/></pattern>
+        <clipPath id="rings"><path d="M200 0h420v147H200zM200 150h420v27H200zM200 182h420v22H200zM200 212h420v18H200zM200 241h420v14H200zM200 268h420v10H200zM200 292h420v5H200Z"/></clipPath>
+       </defs>
+       <path fill="url(#sky)" d="M0 0H600V480H0z"/>
+       <path fill="url(#grid)" opacity=".58" d="M0 0H600V36L0 255Z"/>
+       <circle cx="451" cy="170" r="131" fill="url(#sun)" clip-path="url(#rings)"/>
+       <path fill="#f2cfb0" d="M600 109 425 164l175-38zM0 280l284-61L0 292zM600 150l-91 30 91-20zM0 264l156-32L0 269z"/>
+       <path fill="#181b6e" d="M0 275l38-17 20 8 44-25 21-2 50 32 49-15 41 13 103-15 53-17 17 4 25-8 12-10 64 2 37-33 26-1v289H0Z"/>
+       <path fill="#0b1044" d="M0 239l30 8 1 12 18 7 11 13 38 20 11 21 69 3 84-17 32-11 138-6 120-36 2-23 17-2 4-32 25-8v292H0Z"/>
+       <path fill="#070a21" d="m0 339 113 44 487-92v189H0z"/>
+       <path fill="url(#grid)" opacity=".38" d="M0 416 600 315v165H0z"/>
+       <path fill="url(#halftone)" opacity=".39" d="M0 0H600V480H0z"/>
+       <path fill="#fff" d="m537 36 2 12 12 2-12 2-2 13-2-13-12-2 12-2ZM377 17l1 7 8 1-8 1-1 7-1-7-8-1 8-1ZM49 221l1 9 10 1-10 1-1 9-1-9-10-1 10-1Z"/>
+      </svg>
+      <img class="logo" alt="" src="/art/title-logo.webp">
+      <div class="truck"><img alt="" src="/art/qualify.webp"></div>
+     </div>
+     <div class="label">
+      <div aria-live="polite" aria-atomic="true"><div class="eyebrow" id="tag"></div><h2 id="current">Title &amp; Menus</h2></div>
+      <a class="save" download id="save"><svg class="ico"><use href="#i-down"/></svg><span>WAV</span></a>
+     </div>
+     <div class="wave"><canvas id="wave" aria-hidden="true"></canvas><input id="seek" type="range" aria-label="Seek" min="0" step="0.01" value="0"></div>
+     <div class="time"><span id="elapsed">0:00</span><span class="bar-note" id="duration-info"></span><span id="length"></span></div>
+     <div class="controls">
+      <button type="button" id="repeat" aria-label="Repeat track" aria-pressed="false" title="Repeat track"><svg class="ico"><use href="#i-repeat"/></svg></button>
+      <div class="transport">
+       <button type="button" id="back" aria-label="Previous track" title="Previous track"><svg class="ico"><use href="#i-back"/></svg></button>
+       <button type="button" id="toggle" autofocus aria-label="Play" title="Play"></button>
+       <button type="button" id="next" aria-label="Next track" title="Next track"><svg class="ico"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="level">
+       <button type="button" aria-label="Mute preview" id="preview-mute"></button>
+       <input id="volume" type="range" min="0" max="1" step=".01" value="0.8" aria-label="Volume">
+      </div>
+     </div>
+     <div role="alert" id="notice" hidden></div>
+     <audio preload="metadata" id="preview"></audio>
+    </section>
+    <section aria-labelledby="tracklist">
+     <div class="head">
+      <div><h2 id="tracklist">Tracklist</h2><p class="subtitle" id="count"></p></div>
+      <nav aria-label="Filter tracks"><button data-kind="all" aria-pressed="true">All</button><button data-kind="themes" aria-pressed="false">Themes</button><button data-kind="jingles" aria-pressed="false">Jingles</button></nav>
+     </div>
+     <div class="rows">
+      <div class="columns" aria-hidden="true"><div><span>#</span><span>Title</span><span>ROM ID</span><span>Time</span></div></div>
+      <div id="list"></div>
+     </div>
+    </section>
+    </div>
+  </dialog>
   <p id="error" role="alert" hidden></p>
   <script type="module" src="/main.ts"></script>
 </body>

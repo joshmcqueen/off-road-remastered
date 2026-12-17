@@ -4,7 +4,7 @@ Take the pink #1 trophy truck from Ironman’s Speed Shop to the starting grid a
 
 ## Run locally
 
-You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the USA NES cartridge image. The repository excludes the ROM and extracted tables.
+You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the USA NES cartridge image. The repository excludes the ROM, extracted tables and rendered music.
 
 1. Clone the project and install the locked dependencies.
 
@@ -20,7 +20,7 @@ You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the U
    Ivan 'Ironman' Stewart's Super Off Road (USA).nes
    ```
 
-3. Run `npm run dev` and open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.1:5173/).
+3. Run `npm run dev` and open the local address printed by Vite, usually [127.0.0.1:5173](http://127.0.0.1:5173/). The first run renders all 19 pieces of music locally. Subsequent runs reuse the verified WAVs.
 
 ## From the title to the grid
 
@@ -42,9 +42,16 @@ The scoreboard shows each truck’s lap above its remaining nitros, from pink to
 | R | Restart all four trucks with 25 nitros each. Keep your name and flag. |
 | Esc | Pause or resume the entire race |
 | F | Toggle physics and collision diagnostics |
+| J or Music button | Open the soundtrack player. During name entry, J types a letter and the music note still works. |
 | M or speaker icon | Toggle sound. During name entry, M types a letter and the icon still works. |
 
 Losing focus clears held keys. Hiding the tab freezes the opening, race and sound. Press Space again after launch to boost if you held it on the grid. In diagnostics, the cyan outlines show how far your truck’s **center** can travel. The visible walls sit six course units farther out to allow for its width.
+
+## Original NES soundtrack
+
+Press **J** or click the music note next to the speaker at any time. The game and its audio pause while you browse nine themes and ten jingles. Choose a track to listen, seek on the waveform, repeat a track or download its WAV. The volume slider adjusts preview playback. Mute applies across the game and player.
+
+Press **Esc**, **J** or **Back to game** to return to the same spot in the game and its music. If you were already paused, the game stays paused. Listening to another track leaves the race soundtrack unchanged.
 
 ## Build and test
 
@@ -54,9 +61,9 @@ Losing focus clears held keys. Hiding the tab freezes the opening, race and soun
 | `npm run test:browser` | Drives the opening, race and solo regression in installed Chrome via Playwright. Saves 4:3 and 16:9 captures in `artifacts/`. Start the dev server first and set `GAME_URL` to its loopback URL if the port differs from 5173. |
 | `npm run build` | Type-checks the project and builds into `dist/`. |
 | `npm run preview` | Serves the production build locally. |
-| `npm run extract` | Validates the cartridge header, mapper, size and SHA-256, then writes the course and truck tables to `src/generated/tables.json`. |
+| `npm run extract` | Validates the cartridge and generates the course and truck tables, music catalog and 48 kHz mono WAVs in `src/generated/`. |
 
-Development, build and test commands run extraction automatically. Only the local Node script reads the cartridge. Vite serves the game from `src/` and blocks ROM and MOV requests. The reference recording and screenshot are optional local materials. The browser uses the redrawn assets in `src/art/` and synthesizes the soundtrack with Web Audio.
+Development, build and test commands run extraction automatically. Only the local Node script reads the cartridge. Vite serves the game from `src/` and blocks ROM and MOV requests. The reference recording and screenshot are optional local materials. The browser plays the rendered music and synthesizes the engine and other effects. Keep the local build private because it includes the rendered soundtrack.
 
 ## Driving physics
 

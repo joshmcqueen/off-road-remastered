@@ -9,7 +9,7 @@ The first playable version is Git commit `fc0cde8`. Its [gameplay screenshot](fa
 | Change a card or setup input | [setup.ts](../src/setup.ts), [opening.ts](../src/opening.ts) | The art modules and matching CSS for [credits](../src/credits.ts), [title](../src/title.ts), [players and Race 1](../src/cards.ts), [shop](../src/shop.ts), [country](../src/country.ts) and [qualifying](../src/qualify.ts) |
 | Change a driving key or update the HUD | [game.ts](../src/game.ts), [index.html](../src/index.html), [hud.ts](../src/hud.ts) | [controls.ts](../src/controls.ts), [style.css](../src/style.css), [hud.css](../src/hud.css) and the browser test's DOM selectors |
 | Tune the race | [race.ts](../src/race.ts), [cpu.ts](../src/cpu.ts), [contacts.ts](../src/contacts.ts), [laps.ts](../src/laps.ts) | [Race tests](../tests/race.test.ts), [contacts](../tests/contacts.test.ts) and [CPU recovery](../tests/cpu.test.ts) |
-| Edit music or sound effects | [audio.ts](../src/audio.ts) | Scene changes and player events in [game.ts](../src/game.ts) |
+| Change music or sound effects | [Score](../src/music.ts), [effects and mixer](../src/audio.ts) | Scene changes in [game.ts](../src/game.ts), [jukebox](../src/jukebox.ts), [music extraction](../scripts/music.mjs) |
 | Tune steering, speed, jumps or impacts | [physics.ts](../src/physics.ts) and [types.ts](../src/types.ts) | [Physics tests](../tests/physics.test.ts) and the three-circuit replay |
 | Move a wall or investigate a ramp | [track.ts](../src/track.ts) and [course.ts](../src/course.ts) | [Track tests](../tests/track.test.ts), the debug overlay (F) and [terrain paint](../src/terrainPaint.ts) |
 | Change the truck, dust, jets or shadow | [truck.ts](../src/truck.ts) | The nose points along local −X. The wheels, body and contact shadow update separately. |
@@ -21,7 +21,17 @@ The local recording supplied framing, palette and timing references. The illustr
 
 The credits last 3.6 seconds and the title lasts 4.7 seconds. Player selection, name entry and country selection wait for input. The shop requires four letters A–Z and converts typed letters to uppercase. Finishing a name replaces the alphabet for 1.2 seconds while the mechanics keep working. Locking a country shows its flag for one second. Qualifying and Race 1 last 4.4 and 4.7 seconds. Each fresh confirmation skips at most one timed card. Hidden tabs accrue no time.
 
-`GameAudio` creates its Web Audio mixer on a user gesture. It renders original arrangements into stereo buffers using pulse and triangle voices, filtered noise and a synthesized drum kit. Repeated menu screens share a loop. Fanfares and the grid drum roll play once. The launch cue and race loop follow the grid release. Player speed, throttle, slip and flight control the motor and tire sounds. Mute changes the master gain. Hiding the game or pausing suspends the audio clock.
+`GameAudio` creates its Web Audio mixer on a user gesture. The score plays the original mono renders through the master gain. Player speed, throttle, slip and flight still control the synthesized motor and tire sounds. The limiter applies to effects only. Hiding the game or pausing suspends the audio clock.
+
+## Music and the jukebox
+
+The title and setup share cue `$11`. Qualifying starts `$10` once and the Race 1 card lets it finish. Fandango starts on the grid. Bank 3 `$8026` masks the course index with 7, selecting `$05` in both directions. The starting flag adds a separate effect while the music continues. Restarting the grid replays the intro. The game has continuous laps, so finish and country jingles are available in the player without adding race results.
+
+The local extractor boots the verified ROM in JSNES, then executes the bank 3 APU initializer at `$E247`, the cue starter at `$A769` and the original bank switch for each update. The stack starts at `$0128` to avoid the sound state. Bank 0 holds the tempo table at `$F2F7`, four stream pointers per cue at `$F87D`, setup at `$F30B` and the update routine at `$F353`. Slot `$12` has no notes. This is isolated music playback, so screen-transition stalls and effect calls do not interrupt the songs.
+
+Each looped WAV contains the intro, two passes and a two-second listening fade. Measure sample offsets when the tempo accumulator carries. Fandango's intro is 256 score ticks and each pass is 768 ticks. At 48 kHz its game loop runs from sample 493,589 to 3,456,726, before the fade. The ten one-shots retain their natural endings. Each cache check hashes both PCM WAV and metadata against the approved listening copy. The Node renderer and cartridge remain outside the browser bundle.
+
+The modal player suspends the game context and freezes setup, inputs, animations and race time separately from the manual pause flag. An HTML audio element plays previews on its own clock. Closing stops preview playback before resuming the prior state. Tab hiding also pauses an active preview. The player and game use the same generated files, independent of the standalone listening page.
 
 ## From key press to frame
 
