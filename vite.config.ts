@@ -1,0 +1,39 @@
+import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
+
+const localPath = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
+
+export default defineConfig({
+  root: localPath('./src'),
+  publicDir: false,
+  cacheDir: localPath('./node_modules/.vite-fandango'),
+  server: {
+    host: '127.0.0.1',
+    fs: {
+      strict: true,
+      allow: [localPath('./src'), localPath('./node_modules')],
+      deny: ['**/*.nes', '**/*.NES', '**/.env*', '**/.git/**', '**/*.{crt,pem}'],
+    },
+  },
+  plugins: [{
+    name: 'private-cartridge',
+    enforce: 'pre',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        let path = req.url ?? ''
+        try {
+          path = decodeURIComponent(path)
+        } catch {
+          res.writeHead(400).end()
+          return
+        }
+        if (/\.nes\b/i.test(path)) {
+          res.writeHead(404).end()
+          return
+        }
+        next()
+      })
+    },
+  }],
+  build: { outDir: localPath('./dist'), emptyOutDir: true, chunkSizeWarningLimit: 700 },
+})

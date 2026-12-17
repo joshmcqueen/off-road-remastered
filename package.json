@@ -1,0 +1,30 @@
+{
+  "name": "fandango-remastered",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "extract": "node scripts/extract.mjs",
+    "predev": "npm run extract",
+    "dev": "vite --host 127.0.0.1",
+    "prebuild": "npm run extract",
+    "build": "tsc --noEmit && vite build",
+    "pretest": "npm run extract",
+    "test": "node --test tests/*.test.ts",
+    "preview": "vite preview --host 127.0.0.1",
+    "test:browser": "node scripts/browser.mjs",
+    "pretest:browser": "npm run extract"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/russo-one": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/three": "^0.187.0",
+    "playwright": "^1.65.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
