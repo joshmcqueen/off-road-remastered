@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 import { crc32, deflate } from 'node:zlib'
 
 // Both cartridges use a 32 × 24 tile playfield. Pixels are packed as R, G, B
-// from the least significant byte up, with no HUD or sprite layer.
+// from the least significant byte up, with no HUD or moving objects.
 const width = 256, height = 192
 const compress = promisify(deflate)
 
@@ -77,12 +77,13 @@ export function snesBackground(rom, id) {
   const bg1 = loRom(rom[0x12ba + id], word(0x129a + 2 * id))
   const bg2 = loRom(rom[0x12ea + id], word(0x12ca + 2 * id))
   const expand = n => (n & 31) * 8 + ((n & 31) >> 2)
-  const palette = Array.from({ length: 128 }, (_, i) => {
-    const c = word(0x1ec7 + 2 * i)
+  function color(at) {
+    const c = word(at)
     return expand(c) | expand(c >> 5) << 8 | expand(c >> 10) << 16
-  })
-  function pixel(entry, x, y) {
-    const row = tiles + (entry & 1023) * 32 + (entry & 0x8000 ? 7 - y : y) * 2
+  }
+  const palette = Array.from({ length: 128 }, (_, i) => color(0x1ec7 + 2 * i))
+  function pixel(entry, x, y, base = tiles) {
+    const row = base + (entry & 1023) * 32 + (entry & 0x8000 ? 7 - y : y) * 2
     const bit = entry & 0x4000 ? x : 7 - x
     const value = (rom[row] >> bit & 1) | (rom[row + 1] >> bit & 1) << 1 |
       (rom[row + 16] >> bit & 1) << 2 | (rom[row + 17] >> bit & 1) << 3
@@ -94,6 +95,18 @@ export function snesBackground(rom, id) {
     const a = word(bg1 + offset), b = word(bg2 + offset)
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       out[(ty * 8 + y) * width + tx * 8 + x] = palette[pixel(b, x, y) || pixel(a, x, y)]
+    }
+  }
+  // $00:8F14 closes the bend on Cuttoff Pass with two fixed 16×16
+  // sprites. Include them in the shared map for the race and both previews.
+  if (id === 8) {
+    const left = rom[0x0f2a], top = rom[0x0f2b] - 15 // remove overscan
+    // $00:9AE0 loads OBJ tile $180 from $04:DB00. Rows are 16 tiles apart.
+    const patterns = loRom(4, 0xdb00), colors = loRom(4, 0xeb00)
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {
+      const tile = (y >> 3) * 16 + (x >> 3)
+      const ink = pixel(tile, x & 7, y & 7, patterns)
+      if (ink) out[(top + y) * width + left + x] = color(colors + 2 * ink)
     }
   }
   return out

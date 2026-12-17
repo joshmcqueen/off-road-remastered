@@ -1,6 +1,10 @@
-# Offroad Remastered 1.2
+# Offroad Remastered 1.3
+
+**[Play Offroad Remastered in your browser](https://offroad-remastered.joshmcqueen.chatgpt.site/)** · Use a keyboard and a browser with WebGL 2.
 
 Take the pink #1 trophy truck around 24 NES and SNES courses. Race three CPU drivers for four laps, spend your winnings at Ironman’s Speed Shop and pick your next track.
+
+Version 1.3 restores the missing bend on **Cuttoff Pass** in the race and both Level Select previews. It also makes the divider above the ridge on **SNES Huevos Grande** easier to see. Truck handling and collision boundaries are unchanged.
 
 Press **I** or click **About** in the lower left for the story behind the game, including why the controls still feel a little janky. Press **I**, **Esc** or **Back to game** to return.
 
@@ -110,7 +114,7 @@ The remaster uses NES music for all 24 courses. The eight shared tracks keep the
 
 The browser suite needs an installed copy of Chrome and a running `npm run dev` server. If Vite picks a different port, use its loopback URL, for example `GAME_URL=http://127.0.0.1:5174/ npm run test:browser`.
 
-Development, build and test commands run extraction automatically. Local Node scripts read the cartridges. Vite serves the game from `src/` and blocks ROM and MOV requests. The reference recording and screenshot are optional. Keep the build private because it includes extracted artwork, music and effects.
+Development, build and test commands run extraction automatically. Local Node scripts read the cartridges. Vite serves the game from `src/` and blocks ROM and MOV requests. The reference recording and screenshot are optional. The browser build includes the course artwork, music and effects it needs to play. Keep the cartridges, generated files, builds and QA captures out of Git.
 
 ## Driving physics
 

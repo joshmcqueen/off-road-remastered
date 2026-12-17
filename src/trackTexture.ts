@@ -21,8 +21,9 @@ const clay = new Map([
   [0x945229, 172], [0xad6b42, 193], [0xc68c5a, 218], [0xdead7b, 241],
   [0xb15400, 165], [0x5f0000, 105], [0x401800, 75], [0x000000, 43], [0xf7b400, 242],
 ])
-const scarlet = new Set([0x840000, 0xb51810, 0xde4239])
-const ivory = new Set([0x5a5a6b, 0x7b8484, 0xadb5ad, 0xefefce, 0xf8f8f8])
+// Cuttoff Pass uses the sprite palette for the bend above the center island.
+const scarlet = new Set([0x840000, 0xb51810, 0xde4239, 0x731818, 0x9c2929, 0xc63131, 0xde4242])
+const ivory = new Set([0x5a5a6b, 0x7b8484, 0xadb5ad, 0xefefce, 0xf8f8f8, 0x8c8c8c, 0xb5b5b5, 0xdedede])
 const lake = new Set([0x6b94bd, 0x6b7ba5, 0x636b8c, 0x636373, 0x635252, 0x4a3942, 0x392929, 0x220edc])
 
 function smooth(src: Float32Array) {
@@ -93,6 +94,12 @@ function endcaps(id: string, rail: Float32Array, red: Float32Array) {
     panel(0, 205,46, 199,58)
     panel(0, 194,137, 185,154, 173,154)
     panel(1, 161,154, 170,154)
+  } else if (id === 'snes-huevos-grande') {
+    // The ridge leaves just one row of white paint above the right bank.
+    // Carry the panel down the slope to meet the red stripe on both sides.
+    panel(1, 188,87, 192,88)
+    panel(1, 202,90, 208,90)
+    panel(0, 194,88, 201,89)
   } else if (id === 'snes-leapin-lizards') {
     panel(0, 15,60, 15,65, 18,68)
   }

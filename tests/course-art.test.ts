@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { crc32, inflateSync } from 'node:zlib'
 
-// Captured independently with JSNES and Snes9x with the HUD and sprites
-// disabled. Hash the uncompressed, unfiltered RGB rows in cartridge ID order.
+// Captured independently with JSNES and Snes9x without HUD or sprites,
+// except for the fixed rail at (96,24)–(127,39) from the Cuttoff Pass grid.
+// Hash the uncompressed, unfiltered RGB rows in cartridge ID order.
 const references = [
   ['nes', 8, '0c2a16404219c75be18767873afd5a9e28e8e1d91dd589955decb07abd62ca51'],
-  ['snes', 16, 'a3689e862e19e8561848f5dcb3881bf30167aa37e9318de8e258f305a65ac6e1'],
+  ['snes', 16, 'f6452e87e1a11dffaf70b99673a3027cdd07381ed45ffbaa9c76578d99a4c206'],
 ] as const
 
 for (const [platform, count, expected] of references) {

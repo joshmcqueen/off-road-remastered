@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { mkdir, realpath } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
+import pkg from '../package.json' with {type:'json'}
 import drive from '../tests/drive.json' with {type:'json'}
 import effects from '../src/generated/effects.json' with {type:'json'}
 import { createState, step } from '../src/physics.ts'
@@ -10,6 +11,7 @@ import { nesCourses, snesCourses } from '../src/courses.ts'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:5173/'
 const base = new URL(url)
+const version = pkg.version.replace(/\.0$/, '')
 if (!['localhost', '127.0.0.1'].includes(base.hostname)) throw Error('Use a loopback URL')
 
 for (const name of [
@@ -82,6 +84,7 @@ async function alternate() {
     return progress.max > 1 && progress.value === progress.max - 1
   })
   await scene('loading')
+  assert.equal(await page.textContent('#loading .version'), 'Version ' + version)
   assert.equal(new Set(sounds).size, 19 + 10)
   assert.ok(await page.locator('#start').isHidden())
   for (const width of [1200, 1600]) {
@@ -282,6 +285,7 @@ async function readAbout() {
   await down('i') // auto-repeat must leave the page open
   await up('i')
   await about.waitFor()
+  assert.equal(await about.locator('.about-bar span').textContent(), 'About · v' + version)
   await press('j')
   assert.ok(await jukebox.isHidden())
   await capture('about', async () => {
@@ -746,6 +750,26 @@ async function checkHeading() {
   assert.ok(fits, 'Clipped HUD label: ' + await label.textContent())
 }
 
+// The preview and race share a source image, but the race also filters
+// the paint into a beveled texture. Check the finished panels before lighting.
+async function checkRail(course, points) {
+  const samples = await page.locator('#course-preview img').evaluate(async (img, {course, points}) => {
+    const {getCircuit} = await import('/circuit.ts')
+    const {paintTrack} = await import('/trackTexture.ts')
+    const texture = paintTrack(img, getCircuit(course))
+    const ctx = texture.image.getContext('2d'), scale = texture.image.width / 256
+    const samples = points.map(([x, y]) =>
+      Array.from(ctx.getImageData((x + .5) * scale, (y + .5) * scale, 1, 1).data))
+    texture.dispose()
+    return samples
+  }, {course, points})
+  for (const [i, [x, y, ink]] of points.entries()) {
+    const [r, g, b] = samples[i]
+    const matches = ink === 'red' ? r > 140 && g < 80 && b < 80 : r > 160 && g > 140 && b > 120
+    assert.ok(matches, `${course.name} missing ${ink} rail at (${x}, ${y}): ${samples[i]}`)
+  }
+}
+
 async function courses() {
   const samples = new Set()
   await press('l')
@@ -768,7 +792,8 @@ async function courses() {
       const sample = Buffer.from(pixels).toString('base64')
       assert.ok(!samples.has(sample), 'Repeated track surface: ' + course.id)
       samples.add(sample)
-      if (['blaster', 'big-dukes', 'snes-blaster', 'snes-fandango', 'snes-hurricane-gulch', 'snes-volcano-valley'].includes(course.id)) {
+      if (['blaster', 'big-dukes', 'snes-blaster', 'snes-fandango', 'snes-hurricane-gulch',
+        'snes-volcano-valley', 'snes-cuttoff-pass', 'snes-huevos-grande'].includes(course.id)) {
         await capture(course.id, checkHeading)
       }
       await press('f')
@@ -794,6 +819,12 @@ async function courses() {
       await press('l')
       await scene('levels')
       await checkCatalog(list, course)
+      if (course.id === 'snes-cuttoff-pass') {
+        await checkRail(course, [[102,38,'red'], [107,30,'white'], [113,29,'red'], [124,38,'white']])
+        await capture('levels-cuttoff-pass', checkMenu)
+      } else if (course.id === 'snes-huevos-grande') {
+        await checkRail(course, [[190,87,'red'], [196,88,'white'], [201,89,'white'], [206,90,'red']])
+      }
     }
   }
   console.log('All 24 course grids, layouts, HUD names, launches and active course previews passed.')

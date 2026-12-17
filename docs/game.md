@@ -1,4 +1,4 @@
-# Offroad Remastered developer guide
+# Offroad Remastered 1.3 developer guide
 
 The first playable version is Git commit `fc0cde8`. Its [screenshot of Fandango](fandango.png) and the replay results below give you a comparison point when changing the game. See the [README](../README.md) for local setup.
 
@@ -115,6 +115,10 @@ The high bit of each triangle pair blocks travel. The low bit on open triangles 
 
 **Rendering.** [visualElevation.ts](../src/visualElevation.ts) samples drivable elevations into projected rows and interpolates across gaps. This keeps steep padding beyond the road from obscuring a lower lane. [trackTexture.ts](../src/trackTexture.ts) separates clay, rail paint and water from the decoded tiles and adds grain, tire wear, bevels and ripples. The shaded gray checks on SNES count as white when locating the finish stripe. The original ladder tiles become a solid wall behind the modeled rungs. [surface.ts](../src/surface.ts) maps the result onto a mesh that receives stadium shadows. The renderer releases the previous field's graphics resources when the circuit changes.
 
+On SNES Cuttoff Pass, the top bend of the center island comes from two fixed sprites. Removing all sprites leaves an apparent opening in a solid wall. [course-art.mjs](../scripts/course-art.mjs) composites the pair at (96, 24) and (112, 24) so both previews and the race share the same bend. The rail mask accepts the sprite reds and grays as well as the background colors. The [artwork test](../tests/course-art.test.ts) uses the 32 × 16 region from the Snes9x starting grid for this one section.
+
+On SNES Huevos Grande, the ridge to the right of the middle pond leaves only one row of white paint. The race renderer extends the panel down the slope between the two red ends before smoothing. Both repairs leave the collision map unchanged.
+
 The sponsor boards, Pig Bog numbers and Cuttoff Pass arrows use some of the same colors as the walls. [trackSigns.ts](../src/trackSigns.ts) restores the bare surface in the 256 × 192 source coordinates before the renderer calculates bevels. It then draws the lettering and markings at texture resolution. [bleachers.ts](../src/bleachers.ts) fits seeded rows of fans inside the spectator sections on seven SNES courses. The large Level Select preview uses these same details over the original tiles. The small cards keep the native maps.
 
 On the seven NES layouts after Fandango, [nesRails.ts](../src/nesRails.ts) restores stripes interrupted by terrain tiles and removes isolated patches of red clay from the rail mask. [nesTerrain.ts](../src/nesTerrain.ts) uses Fandango’s drawing routines to shade exposed rocks, ruts, jumps and washboards in projected image coordinates. Water and barriers cover the edges of the new paint. None of these masks enter the simulation.
@@ -156,7 +160,7 @@ For visual checks, follow a close pass at the diagonal divider and watch the pol
 
 ## Local cartridge reference
 
-[extract.mjs](../scripts/extract.mjs) checks the hashes of both USA cartridges. It writes `src/generated/atlas.json` for all 24 forward layouts and `tables.json` for the NES physics, economy and Fandango baseline. [course-art.mjs](../scripts/course-art.mjs) decodes NES nametables and SNES BG1/BG2 tiles into `courses/{platform}-{index}.png` under the same directory. Each PNG contains only the 32 × 24 background tiles. The renderer supplies trucks, animated props and HUD separately. Development, build and test scripts run extraction automatically. After editing a reader with Vite already running, run `npm run extract` again. Keep the generated data and cartridge files local.
+[extract.mjs](../scripts/extract.mjs) checks the hashes of both USA cartridges. It writes `src/generated/atlas.json` for all 24 forward layouts and `tables.json` for the NES physics, economy and Fandango baseline. [course-art.mjs](../scripts/course-art.mjs) decodes NES nametables and SNES BG1/BG2 tiles into `courses/{platform}-{index}.png` under the same directory. Each PNG contains the 32 × 24 background tiles plus the fixed rail on Cuttoff Pass. The renderer supplies trucks, animated props and HUD separately. Development, build and test scripts run extraction automatically. After editing a reader with Vite already running, run `npm run extract` again. Keep the generated data and cartridge files local.
 
 NES addresses use zero-based 32 KiB banks. The file offset is `16 + bank * 32768 + address - 0x8000`.
 
@@ -178,6 +182,7 @@ SNES addresses use headerless LoROM. The file offset is `bank * 32768 + (address
 | 0 | `$969A`, `$974F`, `$9807` | Project tile coordinates, sample triangle flags and interpolate height |
 | 0 | `$8570`, `$86D2`, `$8744`, `$8A49` | Read gates, skip optional guides, decode extents and follow branch (`$FD`) and rejoin (`$FE`) records |
 | 0 | `$85B3`, `$862C`, `$8EF8` | Set front and back rows relative to the finish and position the starter |
+| 0, 4 | `$00:8F14`, `$04:DB00`, `$04:EB00` | Position the two Cuttoff Pass rail sprites, with tile patterns and palette in bank 4 |
 | 0 | `$C566`, `$C5DA`, `$C905`, `$CF05` | Pennants, pickups, hay bales and Blaster banners |
 
 The fixed tick rate and counter phases are reconstruction choices. Individual routines and tables were checked against the cartridge. Full-frame equivalence remains unverified.
