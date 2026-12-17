@@ -56,3 +56,7 @@ Development, build and test commands run extraction automatically. Only the loca
 The simulation runs at 60 fixed ticks per second. It uses 8.8 fixed-point displacement, a 192-unit steering circle and 24 stepped directions. The nose can turn before the direction of travel catches up. From rest, the stock truck takes 16 ticks to move for the first time.
 
 The reconstruction uses cartridge tables for terrain, traction, jumps and impacts. The original timing and counter phases remain approximate. Wall contacts use sliding and a corner fallback to prevent sticking. Boosting during crash recovery avoids a counter underflow that could lock steering for about four seconds. The renderer smooths the dirt surface and truck pose between the original height samples.
+
+## Working on the game
+
+Start with the [developer guide](docs/game.md) for the code map, physics quirks, cartridge reference and three-circuit replay results. [AGENTS.md](AGENTS.md) gives coding agents a short checklist for this repository.
