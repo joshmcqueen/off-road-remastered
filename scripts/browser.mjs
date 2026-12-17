@@ -273,6 +273,8 @@ async function race() {
   await identity('JOSH', 'Italy')
   assert.deepEqual(await page.locator('[data-lap]').allTextContents(), ['1','1','1','1'])
   assert.deepEqual(await page.locator('[data-nitro]').allTextContents(), ['25','25','25','25'])
+  assert.equal(await page.title(), 'Offroad Remastered')
+  assert.equal(await page.textContent('.hud-course h1'), 'Fandango')
   await capture('fandango')
   await press('f')
   await down('w')

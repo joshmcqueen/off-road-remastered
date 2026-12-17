@@ -6,7 +6,7 @@ const localPath = (relative: string) => fileURLToPath(new URL(relative, import.m
 export default defineConfig({
   root: localPath('./src'),
   publicDir: false,
-  cacheDir: localPath('./node_modules/.vite-fandango'),
+  cacheDir: localPath('./node_modules/.vite-offroad-remastered'),
   server: {
     host: '127.0.0.1',
     fs: {

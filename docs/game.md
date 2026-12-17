@@ -1,6 +1,6 @@
-# Fandango developer guide
+# Offroad Remastered developer guide
 
-The first playable version is Git commit `fc0cde8`. Its [gameplay screenshot](fandango.png) and the replay results below give you a comparison point when changing the game. See the [README](../README.md) for local setup.
+The first playable version is Git commit `fc0cde8`. Its [screenshot of Fandango](fandango.png) and the replay results below give you a comparison point when changing the game. See the [README](../README.md) for local setup.
 
 ## Where to make a change
 

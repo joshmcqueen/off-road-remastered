@@ -1,6 +1,10 @@
-# Fandango Remastered
+# Offroad Remastered
 
-Take the pink #1 trophy truck from Ironman’s Speed Shop to the starting grid at Fandango, the first course of *Ivan “Ironman” Stewart’s Super Off Road*. Race three CPU drivers through the hairpins and over the dirt banks. You can keep running laps for as long as you like.
+Take the pink #1 trophy truck from Ironman’s Speed Shop to the starting grid at **Fandango**. Race three CPU drivers through the hairpins and over the dirt banks. You can keep running laps for as long as you like.
+
+## Tracks
+
+Fandango is the first track in *Ivan “Ironman” Stewart’s Super Off Road* and the only playable course in Offroad Remastered today. The goal is to bring all eight original tracks to the game. Custom tracks may follow.
 
 ## Run locally
 
@@ -30,7 +34,7 @@ You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the U
 4. Pick a country with the arrows and **Enter** or **Space**, or click its flag or name. **Esc** steps back through setup and keeps your edits. The qualifying and Race 1 cards advance automatically.
 5. Once the grid appears, hold **W**. The starter releases the trucks after 1.5 seconds. Drive left across the checkered stripe, then steer **right** as you approach the bottom-left hairpin. Release the throttle to coast into tight turns.
 
-The scoreboard shows each truck’s lap above its remaining nitros, from pink to yellow, purple and silver. The clock shows minutes, seconds and hundredths (`M:SS.00`). Complete the circuit in order and cross the stripe again to advance to lap 2. Look for a cash bag at the lower-left turn ten seconds into the race. The first truck to pick it up earns $10,000. This version covers driver setup and continuous racing on Fandango. There are no purchases or career progression.
+The scoreboard shows each truck’s lap above its remaining nitros, from pink to yellow, purple and silver. The clock shows minutes, seconds and hundredths (`M:SS.00`). Complete the circuit in order and cross the stripe again to advance to lap 2. Look for a cash bag at the lower-left turn ten seconds into the race. The first truck to pick it up earns $10,000. There are no purchases or career progression.
 
 ## Driving controls
 

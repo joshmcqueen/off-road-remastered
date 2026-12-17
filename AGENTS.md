@@ -1,8 +1,8 @@
-# Working on Fandango Remastered
+# Working on Offroad Remastered
 
-Start with `git status --short --branch`. See [README.md](README.md) for setup and controls, [docs/game.md](docs/game.md) for the code map, physics quirks, ROM offsets and replay baseline, and [docs/fandango.png](docs/fandango.png) for the shipped view.
+Start with `git status --short --branch`. See [README.md](README.md) for setup and controls, [docs/game.md](docs/game.md) for the code map, physics quirks, ROM offsets and replay baseline, and [docs/fandango.png](docs/fandango.png) for the original track view.
 
-The first version opens directly on the grid for solo, untimed driving. The priorities are the original truck's handling, a readable miniature stadium and immediate play. Treat this as a starting point for the user's next changes.
+Offroad Remastered is the game. Fandango is the first track and the name of its music cue. Keep course names separate from the game title as more tracks are added. The priorities are the original truck's handling, a readable miniature stadium and immediate play.
 
 ## Local inputs
 

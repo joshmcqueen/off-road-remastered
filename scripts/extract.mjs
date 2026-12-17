@@ -35,4 +35,4 @@ const target = new URL('tables.json', dir)
 const data = JSON.stringify(tables) + '\n'
 if (await readFile(target, 'utf8').catch(() => null) !== data) await writeFile(target, data)
 await extractMusic(rom, dir)
-console.log('Fandango • verified local cartridge, course and truck tables, and soundtrack.')
+console.log('Offroad Remastered • verified local cartridge, course and truck tables, and soundtrack.')
