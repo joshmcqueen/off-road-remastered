@@ -25,3 +25,8 @@ export function advanceLap(gate: number, from: Point, to: Point) {
   const cy = from.y + t * (to.y - from.y)
   return Math.hypot(cx - x, cy - y) <= 20 ? (gate + 1) % gates.length : gate
 }
+
+export function distanceToGate(gate: number, truck: Point) {
+  const { x, y } = gates[gate]
+  return Math.hypot(truck.x - x, truck.y - y)
+}

@@ -4,7 +4,7 @@ import catalog from './generated/effects.json' with { type: 'json' }
 // $A717 starts the lap bell on both pulses in the same update.
 const pulse1 = 1, pulse2 = 2, noise = 4
 const channels = {
-  confirm: pulse1, move: pulse1, type: pulse1, cash: pulse1,
+  confirm: pulse1, move: pulse1, type: pulse1, cash: pulse1, pickup: pulse1,
   skid: pulse2, lap: pulse1 | pulse2,
   launch: noise, nitro: noise, land: noise, hit: noise,
 }

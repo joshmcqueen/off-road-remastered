@@ -1,3 +1,5 @@
+import { offer, shopOrder, type Item } from './session.ts'
+import type { Setup } from './setup.ts'
 import { garageArt } from './garage.ts'
 import { truckIcon } from './icon.ts'
 import { trophyArt } from './trophy.ts'
@@ -26,15 +28,17 @@ export function finishShop() {
   document.querySelector('.shop-entry')!.outerHTML = podium(0)
 }
 
-export function shopArt(name: string, cursor: number): string {
+export function shopArt(s: Setup): string {
+  const entry = s.scene === 'shop' ? nameEntry(s.name, s.cursor) :
+    s.scene === 'ready' ? podium(0) : parts(s)
   const lives = `<div class="shop-lives" aria-label="3 trucks">${truckIcon('#e92b13').repeat(3)}</div>`
   const bays = [0, 1, 2, 3].map(i => `
     <div class="shop-bay">
       <div class="shop-cash">
-        <div>CASH</div><span>0</span>
+        <div>CASH</div><span>${i ? 0 : s.session.cash}</span>
         ${i === 0 ? lives : ''}
       </div>
-      ${i === 0 ? nameEntry(name, cursor) : podium(i)}
+      ${i === 0 ? entry : podium(i)}
     </div>`)
   return `<section class="speed-shop" aria-label="Ironman's Speed Shop">
     <div class="shop-garage">${garageArt()}</div>
@@ -58,4 +62,69 @@ export function updateShop(name: string, cursor: number): void {
     current.tabIndex = 0
   }
   if (entry.contains(document.activeElement)) current.focus({ preventScroll: true })
+}
+
+// Small enamel badges sized for the two-column parts counter.
+const icons: Record<Item, string> = {
+  nitros: `<path fill="#253144" d="M27 10V5H20V1H44V5H37V10Z"/>
+    <rect fill="#0f67d8" x="18" y="10" width="28" height="36" rx="8"/>
+    <path fill="#ffe64a" d="M33 13L22 31H31L28 44L43 23H34L39 13Z"/>`,
+  acceleration: `<path fill="#303044" d="M3 20H61V38H50V45H13V38H3Z"/>
+    <path fill="#dce4f4" d="M6 17H58V24H6ZM19 17V9H45V17Z"/>
+    <rect fill="#fc3826" x="13" y="3" width="38" height="7" rx="3"/>
+    <path fill="none" stroke="#fff9dc" stroke-width="5" d="M13 27V39M25 27V39M37 27V39M49 27V39"/>`,
+  tires: `<circle cx="32" cy="24" r="22" fill="#191525"/>
+    <circle cx="32" cy="24" r="19" fill="none" stroke="#7e8299" stroke-width="4" stroke-dasharray="6 4"/>
+    <circle cx="32" cy="24" r="13" fill="#fff1cc"/>
+    <circle cx="32" cy="24" r="8" fill="none" stroke-width="5" stroke-dasharray="5 5"/>`,
+  topSpeed: `<circle cx="32" cy="24" r="22" fill="#151228"/>
+    <path d="M15 32A19 19 0 1 1 49 32" fill="none" stroke="#fffbd3" stroke-width="6" stroke-dasharray="3 3"/>
+    <path fill="#ff4528" stroke="none" d="M23 30L49 10 31 37Z"/><circle cx="32" cy="29" r="4" fill="#ffc230"/>`,
+  shocks: `<path fill="#eeeefa" d="M28 2H36V46H28Z"/>
+    <path fill="#31314e" d="M17 7H47V12H17ZM17 37H47V42H17Z"/>
+    <path fill="none" stroke-width="6" d="M20 13L44 18 20 22 44 27 20 31 44 36"/>
+    <path fill="none" stroke="#ffbe14" stroke-width="3" d="M20 13L44 18 20 22 44 27 20 31 44 36"/>`,
+}
+const labels: Record<Item, string> = {
+  nitros: 'Nitro', acceleration: 'Accel', tires: 'Tires', topSpeed: 'T. Spd', shocks: 'Shks.',
+}
+const tips: Record<Item, string> = {
+  nitros: '+1 boost', acceleration: 'Accelerate faster', tires: 'Reduce sliding',
+  topSpeed: 'Raise speed limit', shocks: 'Shorter jumps',
+}
+
+function parts(s: Setup) {
+  const buttons = shopOrder.map((item, i) => {
+    const { price, value, cap, error } = offer(s.session, item)
+    const meter = item === 'nitros' ? value + ' / 99' :
+      Array.from({length: cap}, (_, n) => `<i class="${n < value ? 'filled' : ''}"></i>`).join('')
+    return `<button type="button" data-part="${i}" aria-current="${i === s.cursor}"
+      tabindex="${i === s.cursor ? 0 : -1}" aria-disabled="${!!error}" title="${tips[item]}"
+      aria-label="${item === 'topSpeed' ? 'Top speed' : item}, $${price}, ${value} of ${cap}">
+      ${labels[item]}<span>${value === cap ? 'Max' : price / 1000 + 'K'}</span>
+      <svg viewBox="0 0 64 48" fill="#fff" stroke="#140d23" stroke-width="2" stroke-linejoin="round">${icons[item]}</svg>
+      <small>${meter}</small>
+    </button>`
+  })
+  const current = shopOrder[s.cursor]
+  const tip = current ? tips[current] : 'Race ' + (s.session.number + 1)
+  return `<div class="parts" role="group" aria-label="Upgrade truck">
+    ${buttons.join('')}
+    <button type="button" data-part="5" aria-current="${s.cursor === 5}" tabindex="${s.cursor === 5 ? 0 : -1}">
+      Next<br>Race<svg viewBox="0 0 64 48"><path fill="#0d1226" d="M4 13H32V4L60 24 32 44V35H4Z"/></svg>
+    </button><output>${tip}</output>
+  </div>`
+}
+
+export function rejectPart(s: Setup) {
+  const error = offer(s.session, shopOrder[s.cursor]).error
+  document.querySelector('.parts output')!.textContent = error
+}
+
+export function updateParts(s: Setup) {
+  const entry = document.querySelector('.parts')!
+  const focused = entry.contains(document.activeElement)
+  entry.outerHTML = parts(s)
+  document.querySelector('.shop-cash > span')!.textContent = String(s.session.cash)
+  if (focused) document.querySelector<HTMLButtonElement>('.parts [aria-current="true"]')!.focus({preventScroll:true})
 }

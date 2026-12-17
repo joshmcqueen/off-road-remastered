@@ -74,6 +74,11 @@ function pennant(id: string, name: string, design: string): string {
   </svg>`
 }
 
+export function podiumFlag(driver: number, country: number) {
+  const id = 'podium-flag-' + driver
+  return driver ? pennant(id, 'Leland', leland) : pennant(id, countries[country], designs[country])
+}
+
 export function flag(i: number): string {
   return pennant('driver-flag', countries[i], designs[i])
 }

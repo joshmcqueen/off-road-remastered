@@ -3,7 +3,8 @@ import test from 'node:test'
 import { advanceLap } from '../src/laps.ts'
 import { createState, step } from '../src/physics.ts'
 import { createRace, stepRace } from '../src/race.ts'
-import { moneyBag, world } from '../src/track.ts'
+import { isDrivable, pickupSites, world } from '../src/track.ts'
+import { updatePickups } from '../src/pickups.ts'
 import drive from './drive.json' with { type: 'json' }
 
 const idle = { throttle: false, left: false, right: false, nitro: false }
@@ -76,23 +77,73 @@ test('parallel lanes and the other chute cannot advance a missing gate', () => {
   assert.equal(advanceLap(12, { x: 165.5, y: 112 }, { x: 164.5, y: 112 }), 12)
 })
 
-test('the bag appears ten seconds after release, survives a high jump and pays once', () => {
-  const race = createRace()
-  for (let i = 0; i < 90 + 599; i++) stepRace(race, idle)
-  assert.equal(race.bag, false)
-  const player = race.trucks[0]
-  const { x, y } = moneyBag
-  const { height } = world.sample(x, y)
-  Object.assign(player, { x, y, ground: height, z: height + 8, airborne: true })
-  stepRace(race, idle)
-  assert.equal(race.bag, true)
-  assert.equal(race.cash[0], 0)
-  player.z = height
-  stepRace(race, idle)
-  assert.equal(race.bag, false)
-  assert.ok(moneyBag.amount > 0)
-  assert.deepEqual(race.cash, [moneyBag.amount, 0, 0, 0])
-  for (let i = 0; i < 600; i++) stepRace(race, idle)
-  assert.equal(race.bag, false)
-  assert.deepEqual(race.cash, [moneyBag.amount, 0, 0, 0])
+test('each projected pickup is reachable, survives a high jump and pays only once', () => {
+  assert.equal(pickupSites.length, 8)
+  for (const site of pickupSites) {
+    const { x, y } = site
+    assert.ok(isDrivable(x,y))
+    const race = createRace()
+    const { height } = world.sample(x,y)
+    race.pickups.active = { site, amount: 10000, kind: 'cash' }
+    for (const t of race.trucks) Object.assign(t, { x, y, ground: height, z: height + 8 })
+    updatePickups(race)
+    assert.ok(race.pickups.active)
+    for (const t of race.trucks) t.z = height
+    updatePickups(race)
+    assert.equal(race.pickups.active, null)
+    assert.deepEqual(race.cash, [10000,0,0,0])
+    for (race.ticks = 1; race.ticks < 100; race.ticks++) updatePickups(race)
+    assert.deepEqual(race.cash, [10000,0,0,0])
+    race.trucks[0].z += 10
+    race.trucks[1].nitros = 96
+    race.pickups.active = { site, kind: 'nitro', amount: 8 }
+    updatePickups(race)
+    assert.equal(race.trucks[1].nitros, 99)
+    assert.equal(race.pickups.collected?.driver, 1)
+  }
+})
+
+test('spawn cadence, increasing prizes, later frequency and persistent unclaimed items', () => {
+  function spawns(number: number) {
+    const race = createRace()
+    race.number = number
+    const found: Record<string, number[]> = { cash: [], nitro: [] }
+    for (race.ticks = 1; race.ticks < 6000; race.ticks++) {
+      updatePickups(race)
+      const p = race.pickups.active
+      if (!p) continue
+      assert.equal(race.ticks % 8, 0)
+      found[p.kind].push(p.amount)
+      race.pickups.active = null
+    }
+    return found
+  }
+  const early = spawns(1), late = spawns(10)
+  assert.ok(early.cash.length < late.cash.length && early.nitro.length < late.nitro.length)
+  assert.deepEqual(late.cash.slice(0,6), [10000,20000,30000,40000,50000,50000])
+  assert.deepEqual(late.nitro.slice(0,10), [1,2,3,4,5,6,7,8,9,9])
+  const race = createRace(undefined, 158)
+  for (let i = 0; i < 690; i++) stepRace(race, idle)
+  assert.equal(race.pickups.active?.kind, 'cash')
+  const item = race.pickups.active
+  for (let i = 0; i < 200; i++) updatePickups(race)
+  assert.equal(race.pickups.active, item)
+})
+
+test('fourth stripe freezes the field and resolves a tie by slot, then gate progress', () => {
+  const r = createRace()
+  r.grid = 0
+  r.laps = [4,4,4,4]
+  r.gates = [12,2,12,6]
+  for (const i of [0,2]) {
+    const t = r.trucks[i]
+    t.x = 119 - (t.y - 227) * .4 + .25
+    t.speed = 55
+  }
+  stepRace(r, idle)
+  assert.deepEqual(r.order, [0,2,3,1])
+  assert.equal(Math.max(...r.laps),4)
+  const copy = structuredClone(r)
+  stepRace(r, idle)
+  assert.deepEqual(r, copy)
 })

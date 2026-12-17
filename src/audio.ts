@@ -47,9 +47,9 @@ class Mixer {
     limiter.connect(this.master).connect(this.context.destination)
   }
 
-  scene(scene: Scene) {
-    this.score.scene(scene)
-    if (scene === 'grid') this.effects.reset()
+  scene(scene: Scene, winnerCountry?: number) {
+    this.score.scene(scene, winnerCountry)
+    if (scene === 'grid' || scene === 'finish' || scene === 'timeout') this.effects.reset()
     if (scene === 'race') return
     const now = this.context.currentTime
     this.motor.level.setTargetAtTime(scene === 'grid' ? 0.1 : 0, now, 0.05)
@@ -83,10 +83,9 @@ export class GameAudio {
   private muted = false
   private paused = false
   private lap = 1
-  private paid = false
+  private winnerCountry?: number
   private lastImpact = -Infinity
   private hits = 0
-  private nitros = 25
   private airborne = false
   private unavailable = false
 
@@ -95,7 +94,7 @@ export class GameAudio {
     try {
       if (!this.mixer) {
         this.mixer = new Mixer(this.muted)
-        this.mixer.scene(this.scene)
+        this.mixer.scene(this.scene, this.winnerCountry)
       }
       this.mixer.suspend(this.paused)
     } catch {
@@ -115,17 +114,17 @@ export class GameAudio {
     this.mixer?.mute(muted)
   }
 
-  setScene(scene: Scene) {
+  setScene(scene: Scene, winnerCountry?: number) {
+    this.winnerCountry = winnerCountry
     if (scene === 'grid') {
       this.hits = 0
-      this.nitros = 25
-      this.airborne = this.paid = false
+      this.airborne = false
       this.lap = 1
       this.lastImpact = -Infinity
     }
     if (this.scene === 'grid' && scene === 'race') this.cue('launch')
     this.scene = scene
-    this.mixer?.scene(scene)
+    this.mixer?.scene(scene, winnerCountry)
   }
 
   cue(name: Effect) {
@@ -136,16 +135,14 @@ export class GameAudio {
     // Setup also returns "back" on Escape and "confirm" for card skips.
     if (cue === 'move' || cue === 'type') this.cue(cue)
     if (cue === 'back' && !changed) this.cue('type')
-    if (cue === 'confirm' && ['players', 'shop', 'country'].includes(this.scene)) this.cue(cue)
+    if (cue === 'confirm' && ['players', 'shop', 'country', 'upgrades'].includes(this.scene)) this.cue(cue)
   }
 
-  update(race: Race, throttle: boolean) {
+  update(race: Race, throttle: boolean, usedNitro: boolean) {
     if (race.grid) return
     const player = race.trucks[0]
-    if (!this.paid && race.cash.some(amount => amount > 0)) {
-      this.paid = true
-      this.cue('cash')
-    }
+    const item = race.pickups.collected
+    if (item?.tick === race.ticks) this.cue(item.kind === 'cash' ? 'cash' : 'pickup')
     if (this.lap === 3 && race.laps[0] === 4) this.cue('lap')
     this.lap = race.laps[0]
 
@@ -157,13 +154,12 @@ export class GameAudio {
     // A prolonged wall slide can register contact on every tick. Wait for
     // a gap before sounding a new impact. Give a fresh boost priority.
     const impact = player.hits > this.hits || (race.contacts & 1)
-    if (player.nitros < this.nitros) this.cue('nitro')
+    if (usedNitro) this.cue('nitro')
     else if (this.airborne && !player.airborne) this.cue('land')
     else if (impact && player.tick - this.lastImpact > 10) this.cue('hit')
     if (impact) this.lastImpact = player.tick
     this.airborne = player.airborne
     this.hits = player.hits
-    this.nitros = player.nitros
     this.mixer?.drive(player, throttle)
   }
 }

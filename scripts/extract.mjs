@@ -24,7 +24,17 @@ function read(bank, address, length) {
 }
 
 if (read(3, 0xfb69, 1)[0] !== 5) throw new Error('Unexpected first course')
-const tables = { track: extractTrack(read), physics: extractPhysics(read) }
+// Bank 3 stores six decimal digits per amount, followed by two implied zeros.
+// In single player, any CPU ahead subtracts three $10K units once ($91EF).
+function dollars(offset) {
+  return read(3, 0xe481 + offset, 6).reduce((n, digit) => n * 10 + digit, 0) * 100
+}
+const economy = {
+  prizes: read(3, 0x9475, 4).map((offset, i) => dollars(offset) - (i ? 30_000 : 0)),
+  prices: read(3, 0xec29, 5).map(end => dollars(end - 6)),
+  caps: read(3, 0xec24, 5),
+}
+const tables = { track: extractTrack(read), physics: extractPhysics(read), economy }
 for (const table of Object.values(tables)) {
   for (const [name, values] of Object.entries(table)) {
     if (!Array.isArray(values) || !values.every(Number.isFinite)) throw new Error(`Invalid table: ${name}`)

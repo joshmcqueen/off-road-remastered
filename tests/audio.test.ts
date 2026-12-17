@@ -3,6 +3,7 @@ import { test, type TestContext } from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { GameAudio } from '../src/audio.ts'
 import { Effects, type Effect } from '../src/effects.ts'
+import { pickupSites } from '../src/track.ts'
 import { createRace } from '../src/race.ts'
 import catalog from '../src/generated/effects.json' with { type: 'json' }
 
@@ -36,7 +37,7 @@ test('grid release, any cash winner and the player entering lap 4 sound once per
   for (const winner of [2, 0]) {
     const race = createRace()
     audio.setScene('grid')
-    audio.update(race, true)
+    audio.update(race, true, false)
     race.grid = 0
     audio.setScene('race')
     audio.setScene('race')
@@ -44,12 +45,16 @@ test('grid release, any cash winner and the player entering lap 4 sound once per
     race.trucks[1].hits++
     race.contacts = 6
     race.laps[1] = 4
-    race.cash[winner] = 10000
+    race.pickups.collected = { site: pickupSites[0], driver: winner, kind: 'cash', amount: 10000, tick: 1 }
     for (const lap of [1, 2, 3, 4, 4, 5]) {
+      race.ticks++
       race.laps[0] = lap
-      audio.update(race, true)
+      audio.update(race, true, false)
       assert.deepEqual(cues, lap < 4 ? ['launch', 'cash'] : ['launch', 'cash', 'lap'])
     }
+    race.pickups.collected = { site: pickupSites[1], driver: winner, kind: 'nitro', amount: 1, tick: ++race.ticks }
+    audio.update(race, false, false)
+    assert.equal(cues.at(-1), 'pickup')
     cues.length = 0
   }
 })
@@ -59,7 +64,7 @@ test('player skids only on ground, lands once, stacks boosts and avoids wall cha
   const race = createRace()
   race.grid = 0
   const p = race.trucks[0]
-  const tick = () => { p.tick++; audio.update(race, true) }
+  const tick = (used = false) => { p.tick++; audio.update(race, true, used) }
   t.mock.method(Math, 'random', () => 0)
   p.facing = 32
   p.speed = 55
@@ -70,9 +75,9 @@ test('player skids only on ground, lands once, stacks boosts and avoids wall cha
   tick()
   p.facing = 0
   p.nitros--
-  tick()
+  tick(true)
   p.nitros--
-  tick()
+  tick(true)
   for (let i = 0; i < 60; i++) { p.hits++; tick() }
   p.tick += 12
   race.contacts = 3

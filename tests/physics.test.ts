@@ -206,3 +206,23 @@ test('the same inputs produce identical full state at 30, 60, 120 and 144 Hz', (
   const baseline = replay(60)
   for (const hz of [30, 120, 144]) assert.deepEqual(replay(hz), baseline)
 })
+
+test('each equipment level changes the intended engine, drift and launch tables', () => {
+  for (let level = 0; level <= 6; level++) {
+    const s = createState(flat, { shocks: level, tires: level, topSpeed: level, acceleration: level })
+    step(s, gas, flat)
+    assert.equal(s.speed, [1,2,4,7,11,16,22][level])
+    run(s, 60, gas)
+    assert.equal(s.speed, [55,59,62,64,66,67,68][level])
+    s.slip = 60
+    step(s, { ...gas, left: true }, flat)
+    assert.equal(s.slip, 60 - [1,10,19,27,35,44,52][level])
+    const ramp: World = { ...flat, sample: () => ({ height: 42, terrain: 3 }) }
+    const jumper = createState(ramp, s.equipment)
+    jumper.speed = 55
+    jumper.slope = 4
+    step(jumper, gas, ramp)
+    assert.ok(jumper.airborne)
+    assert.equal(jumper.vz * 256, 280 - level * 15)
+  }
+})

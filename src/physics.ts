@@ -1,9 +1,11 @@
 import { physics as rom } from './data.ts'
 import { world } from './track.ts'
-import type { Input, State, World } from './types.ts'
+import type { Equipment, Input, State, World } from './types.ts'
 
-const [grip, acceleration, topSpeed, launchLow, launchHigh] = rom.stock
-const impulse = (0x10000 - (launchHigh * 256 + launchLow)) / 256
+export function stock(): Equipment {
+  return { shocks: 0, tires: 0, acceleration: 0, topSpeed: 0 }
+}
+
 const wrap = (value: number) => (value + 192) % 192
 const angle = (heading: number) => (rom.angle[wrap(heading) >> 3] + 0xc0) & 0xf8
 
@@ -13,12 +15,12 @@ export function direction(heading: number) {
   return { x: -Math.cos(a), y: Math.sin(a) }
 }
 
-export function createState(course: World = world): State {
+export function createState(course: World = world, equipment = stock(), nitros = 25): State {
   const { x, y, heading } = course.spawn
   const ground = course.sample(x, y).height
   return {
     x, y, ground, z: ground, facing: heading, travel: heading, speed: 0,
-    nitros: 25, boost: 0, nitroHeld: false, hits: 0, tick: 0, slip: 0,
+    equipment: { ...equipment }, nitros, boost: 0, nitroHeld: false, hits: 0, tick: 0, slip: 0,
     drifting: false, stun: 0, airborne: false, vz: 0, gravity: 0, hang: 0,
     slope: 8, priorSlope: 8,
   }
@@ -31,11 +33,12 @@ function boost(s: State) {
   else s.speed += s.speed < 128 ? 40 : 16
 }
 
-function engine(s: State, input: Input) {
+function engine(s: State, input: Input, pace?: number) {
   if (!s.airborne) {
     if (s.boost) boost(s)
     else {
-      const target = input.throttle ? topSpeed : 0
+      const target = input.throttle ? pace ?? rom.topSpeed[s.equipment.topSpeed] : 0
+      const acceleration = rom.acceleration[s.equipment.acceleration]
       const drag = s.speed < 96 ? 2 : 1 - (s.tick & 1)
       s.speed = s.speed <= target ? Math.min(target, s.speed + acceleration)
         : Math.max(target, s.speed - drag)
@@ -76,8 +79,14 @@ function launch(s: State, terrain: number): 'ground' | 'hold' | 'air' {
     if (rom.launch[s.slope + dir + 2]) return 'hold'
   } else if (!rom.launch[prev + dir + (prev >= 4 ? -2 : 2)]) return 'ground'
   if (s.speed < 48) return 'hold'
-  s.vz = crest ? 0 : impulse
-  if (prev >= 4 && prev < 8 && s.speed >= 112) s.vz = 2 + 1 / 256
+  const level = s.equipment.shocks
+  let high = rom.launchHigh[level], low = rom.launchLow[level]
+  // $D6D4 decrements the high byte and replaces only the fraction.
+  if (prev >= 4 && prev < 8 && s.speed >= 112) {
+    high--
+    low = 255
+  }
+  s.vz = crest ? 0 : (65536 - (high * 256 + low)) / 256
   s.hang = crest ? (s.speed >> 4) & 3 : s.speed >> 6
   if (s.speed >= 112) s.hang *= 2
   s.gravity = crest ? 1 : 0
@@ -137,7 +146,7 @@ function steer(s: State, input: Input) {
   // $D8C6: the nose moves first. While waiting for grip to return, compare
   // the clockwise and counterclockwise distances around the 192-unit ring.
   if (!s.slip) s.slip = rom.traction[s.speed >> 4]
-  s.slip = Math.max(0, s.slip - grip)
+  s.slip = Math.max(0, s.slip - rom.grip[s.equipment.tires])
   if (!s.slip) s.travel = s.facing
   else {
     const diff = separation(s.facing, s.travel) - separation(s.travel, s.facing)
@@ -207,11 +216,11 @@ function hitWall(s: State, nx: number, ny: number, steering: boolean) {
 }
 
 /** Mutate a truck by one fixed logic tick. No wall-clock time or randomness. */
-export function step(s: State, input: Input, course: World = world) {
+export function step(s: State, input: Input, course: World = world, pace?: number) {
   const facing = s.facing
   suspension(s, course)
   steer(s, input)
-  engine(s, input)
+  engine(s, input, pace)
   if (s.speed >= 16) {
     const [dx, dy] = displacement(s.speed, s.travel)
     const hit = course.collide(s.x, s.y, s.x + dx, s.y + dy)

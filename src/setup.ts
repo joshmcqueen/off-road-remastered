@@ -1,4 +1,8 @@
+import { Session, shopOrder } from './session.ts'
+import type { Race } from './race.ts'
+
 export type Card = 'credits' | 'title' | 'players' | 'shop' | 'trophies' | 'country' | 'flag' | 'qualifying' | 'race1'
+  | 'finish' | 'timeout' | 'podium' | 'points' | 'total' | 'upgrades' | 'ready' | 'nextRace'
 type Scene = Card | 'grid'
 export type Cue = 'move' | 'confirm' | 'error' | 'type' | 'back'
 
@@ -14,6 +18,14 @@ const screens: Record<Scene, { ms?: number, next?: Scene, back?: Card }> = {
   qualifying: { ms: 4400, next: 'race1', back: 'country' },
   race1:      { ms: 4700, next: 'grid', back: 'qualifying' },
   grid:       {},
+  finish:     { ms: 2000, next: 'podium' },
+  timeout:    { ms: 3000, next: 'upgrades' },
+  podium:     { ms: 7000, next: 'points' },
+  points:     { ms: 3000, next: 'total' },
+  total:      { ms: 3000, next: 'upgrades' },
+  upgrades:   {},
+  ready:      { ms: 1000, next: 'nextRace' },
+  nextRace:   { ms: 4700, next: 'grid' },
 }
 
 export const countries = ['Italy', 'France', 'Japan', 'Canada', 'USA', 'Britain', 'Australia', 'Germany']
@@ -44,6 +56,7 @@ function adjacent(cursor: number, key: string) {
 /** Menu state only. A fresh key or pointer action can cross at most one screen. */
 export class Setup {
   scene: Scene = 'credits'
+  readonly session = new Session()
   private elapsed = 0
   name = ''
   country = 0
@@ -53,7 +66,25 @@ export class Setup {
     return (screens[this.scene].ms ?? Infinity) - this.elapsed
   }
 
+  finishRace(race: Race) {
+    if (this.scene !== 'grid' || !race.order) return
+    this.session.settle(race)
+    this.show(race.order.length ? 'finish' : 'timeout')
+  }
+
+  selectUpgrade(index: number): Cue {
+    if (this.scene !== 'upgrades' || !Number.isInteger(index) || index < 0 || index > shopOrder.length) return 'error'
+    if (index === shopOrder.length) {
+      this.session.nextRace()
+      this.show('ready')
+      return 'confirm'
+    }
+    this.cursor = index
+    return this.session.buy(shopOrder[index]) ? 'confirm' : 'error'
+  }
+
   private show(scene: Scene) {
+    if (scene === 'upgrades') this.cursor = 0
     this.scene = scene
     this.elapsed = 0
   }
@@ -62,7 +93,7 @@ export class Setup {
     const { ms: delay, next } = screens[this.scene]
     if (!delay || !next) return
     this.elapsed += ms
-    if (this.elapsed >= delay) this.show(next)
+    if (this.elapsed + 1e-7 >= delay) this.show(next)
   }
 
   private append(char: string, typed: boolean): Cue {
@@ -106,7 +137,14 @@ export class Setup {
       return 'back'
     }
     const arrow = key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight'
-    if (scene === 'shop') {
+    if (scene === 'upgrades') {
+      if (arrow) {
+        if (key === 'ArrowLeft' || key === 'ArrowRight') this.cursor ^= 1
+        else this.cursor = (this.cursor + (key === 'ArrowDown' ? 2 : 4)) % 6
+        return 'move'
+      }
+      if (key === 'Enter' || key === ' ') return this.selectUpgrade(this.cursor)
+    } else if (scene === 'shop') {
       if (arrow) {
         this.cursor = adjacent(this.cursor, key)
         return 'move'

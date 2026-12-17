@@ -7,7 +7,7 @@ import { isDrivable, world } from '../src/track.ts'
 
 const idle = { throttle: false, left: false, right: false, nitro: false }
 
-test('each rival can lap a parked player repeatedly using the stock jumps and nitros', t => {
+test('each rival can lap a parked player repeatedly using jumps and nitros', t => {
   const race = createRace()
   const flew = new Set<number>()
   for (let tick = 0; tick < 90 + 60 * 60; tick++) {
@@ -68,4 +68,22 @@ test('the same driving inputs reproduce every truck and race counter across fram
     return race
   }
   assert.deepEqual(run(30), run(144))
+})
+
+test('the opening field finishes four laps and later races adapt to wins and lead changes', () => {
+  const race = createRace()
+  while (!race.order && race.ticks <= 6000) stepRace(race, idle)
+  assert.equal(race.order?.length, 4)
+  assert.equal(race.order?.[3], 0)
+  assert.ok(race.ticks > 60*68 && race.ticks < 60*85)
+  assert.equal(race.laps[race.order![0]], 4)
+  const next = createRace()
+  next.grid = 0
+  next.laps[0] = 2
+  next.trucks[0].speed = 55
+  for (let i = 0; i < 8; i++) stepRace(next, { ...idle, throttle: true })
+  assert.deepEqual(next.pace.slice(1), [48,67,84])
+  next.catchUp += 8
+  for (let i = 0; i < 8; i++) stepRace(next, { ...idle, throttle: true })
+  assert.deepEqual(next.pace.slice(1), [48,75,84])
 })

@@ -5,7 +5,15 @@ export interface Input {
   nitro: boolean
 }
 
+export interface Equipment {
+  shocks: number
+  tires: number
+  acceleration: number
+  topSpeed: number
+}
+
 export interface State {
+  equipment: Equipment
   x: number
   y: number
   z: number

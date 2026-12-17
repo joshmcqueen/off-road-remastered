@@ -162,6 +162,9 @@ async function alternate() {
 // ordinary keyboard events, including through all 119 replay segments.
 async function deterministicClock() {
   await page.addInitScript(() => {
+    // This seed places the first bag beside the lower-left turn.
+    const random = crypto.getRandomValues.bind(crypto)
+    crypto.getRandomValues = a => a instanceof Uint32Array && a.length === 1 ? a.fill(1622) : random(a)
     const raf = window.requestAnimationFrame.bind(window)
     window.layout = () => new Promise(resolve => raf(() => raf(resolve)))
     let pending = new Map(), id = 0, ticks = 0
@@ -188,7 +191,7 @@ async function advance(ticks, stride = 12) {
   }, [ticks, stride])
 }
 
-async function capture(name) {
+async function capture(name, checkLayout) {
   await page.evaluate(async () => {
     await document.fonts.ready
     await Promise.all([...document.images].map(img => img.decode()))
@@ -199,6 +202,7 @@ async function capture(name) {
     await page.setViewportSize({width, height:900})
     await page.evaluate(() => window.layout())
     await advance(0)
+    if (checkLayout) await checkLayout()
     await shot(name + (width === 1200 ? '-4x3' : '-16x9'))
   }
 }
@@ -352,7 +356,7 @@ async function race() {
   assert.equal(await count(), 25)
   assert.equal(await page.textContent('#cash'), '$0')
   assert.equal(await timer(), '0:10.00')
-  await shot('moneybag')
+  await capture('moneybag')
   await down('w')
   await down('d')
   await advance(4)
@@ -391,6 +395,7 @@ async function race() {
   await advance(15)
   assert.equal(await timer(), '1:00.25')
   await capture('minute')
+  await capture('nitro-pickup')
   await press('Space')
   await advance(2)
   assert.equal(await count(), 24)
@@ -462,6 +467,157 @@ async function replay() {
   console.log('Three circuits via Chrome keyboard matched simulation at all ' + drive.length + ' changes.')
 }
 
+async function checkPodium() {
+  const lineup = await page.locator('.ceremony article').evaluateAll(cards => cards.map(card => {
+    const portrait = card.querySelector('.portrait')
+    const image = portrait.querySelector('img.podium-pair')
+    const box = portrait.getBoundingClientRect()
+    return {
+      driver: Number(card.dataset.driver), pose: image.dataset.pose,
+      name: card.querySelector('strong').textContent.trim().split(/\s+/).at(-1),
+      flag: card.querySelector('.country-flag').getAttribute('aria-label'),
+      visible: image.naturalWidth > 0 && image.checkVisibility() && box.width > 0 && box.height > 0 &&
+        box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+    }
+  }))
+  assert.deepEqual(lineup.map(p => p.driver).sort(), [0,1,2,3])
+  assert.deepEqual(lineup.map(p => p.pose), ['winner','placed','placed','placed'])
+  for (const pair of lineup) {
+    assert.ok(pair.visible, 'Missing or clipped podium pair for driver ' + pair.driver)
+    assert.equal(pair.name, pair.driver ? 'IVAN' : 'JOSH')
+    assert.equal(pair.flag, pair.driver ? 'Leland' : 'Italy')
+  }
+}
+
+async function progression() {
+  // Stop driving and let a real rival take the flag.
+  for (let i = 0; i < 101 && await page.getAttribute('body','data-scene') === 'race'; i++) await advance(60,15)
+  await scene('finish')
+  await press('Enter')
+  await scene('podium')
+  assert.match(await page.locator('.ceremony strong').first().textContent(), /IVAN/)
+  await capture('rival-podium', checkPodium)
+  for (const next of ['points', 'total', 'upgrades']) {
+    await press('Enter')
+    await scene(next)
+  }
+  await page.locator('[data-part="5"]').click()
+  await advance(60)
+  await scene('nextRace')
+  await press('Space')
+  await scene('grid')
+  await identity('JOSH', 'Italy')
+
+  // Playwright-only fixture. Stage the last crossing and a later timeout
+  // without exposing cheats or alternate inputs in the production game.
+  const match = u => u.pathname === '/race.ts'
+  await page.route(match, async route => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace('export function createRace(', 'function makeRace(')
+    assert.ok(body.includes('function makeRace('))
+    await route.fulfill({response, body:body + `
+      export function createRace(...args) {
+        const r = makeRace(...args)
+        if (r.number === 1) {
+          r.laps[0] = 4
+          r.gates[0] = 12
+          r.trucks[0].x = 122
+          r.trucks[0].speed = 55
+          r.trucks[0].nitros = 21
+          r.ticks = 4589
+          r.cash[0] = 50000
+        }
+        if (r.number === 3) r.ticks = 5999
+        return r
+      }`})
+  })
+  await page.reload()
+  await advance(0)
+  for (const k of ['Enter','Enter','Enter','j','o','s','h','Enter','Enter','Enter','Enter','Enter','Enter']) await press(k)
+  await scene('grid')
+  await advance(0)
+  await advance(91)
+  await scene('finish')
+  await capture('finish')
+  await advance(120)
+  await scene('podium')
+  await capture('podium', checkPodium)
+  assert.match(await page.locator('.ceremony strong').first().textContent(), /JOSH/)
+  await hide(true)
+  await advance(500)
+  await hide(false)
+  await scene('podium')
+  await press('j')
+  await advance(500)
+  await press('j')
+  await advance(0)
+  await scene('podium')
+  await advance(421)
+  await scene('points')
+  assert.match(await page.textContent('.points-card'), /Wins 200 points/)
+  await capture('points')
+  await advance(181)
+  await scene('total')
+  await capture('total')
+  await advance(181)
+  await scene('upgrades')
+  const balance = () => page.locator('.shop-cash > span').first().textContent()
+  assert.equal(await balance(), '200000')
+  await capture('speed-shop')
+  await press('Enter')
+  assert.equal(await balance(), '190000')
+  await press('ArrowRight')
+  await press('Space')
+  assert.equal(await balance(), '110000')
+  await page.locator('[data-part="3"]').click()
+  assert.equal(await balance(), '10000')
+  await press('Enter')
+  assert.equal(await balance(), '10000')
+  await capture('upgrades')
+  await press('ArrowDown')
+  await press('Enter')
+  await scene('ready')
+  await advance(61)
+  await scene('nextRace')
+  await capture('race2')
+  await press('Enter')
+  await advance(0)
+  await scene('grid')
+  await capture('second-grid')
+  assert.equal(await count(),22)
+  await press('f')
+  await down('w')
+  await advance(91)
+  assert.match(await stats(), /Speed +2 /)
+  await up('w')
+  await press('Space')
+  await advance(1)
+  assert.equal(await count(),21)
+  await press('r')
+  await advance(0)
+  assert.equal(await count(),22)
+  await press('f')
+  await advance(90)
+  for (let i = 0; i < 101 && await page.getAttribute('body','data-scene') === 'race'; i++) await advance(60,15)
+  await scene('finish')
+  for (const next of ['podium','points','total','upgrades']) {
+    await press('Enter')
+    await scene(next)
+  }
+  await page.locator('[data-part="5"]').click()
+  await press('Enter')
+  await press('Enter')
+  await advance(0)
+  await advance(91)
+  await scene('timeout')
+  await capture('timeout')
+  await advance(181)
+  await scene('upgrades')
+  assert.equal(await page.locator('.parts').count(),1)
+  await page.unroute(match)
+  console.log('CPU win, player podium, points, upgrades, Race 2, inventory reset and timeout passed.')
+}
+
 // Substitute only the entry point for solo regression. No public query flag
 // or alternate route lets a player bypass the normal game.
 async function solo() {
@@ -518,6 +674,7 @@ try {
   await alternate()
   await opening()
   await race()
+  await progression()
   await solo()
   assert.deepEqual(errors, [])
 } finally {

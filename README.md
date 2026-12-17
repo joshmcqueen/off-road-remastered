@@ -1,6 +1,6 @@
 # Offroad Remastered
 
-Take the pink #1 trophy truck from Ironman’s Speed Shop to the starting grid at **Fandango**. Race three CPU drivers through the hairpins and over the dirt banks. You can keep running laps for as long as you like.
+Take the pink #1 trophy truck from Ironman’s Speed Shop to the starting grid at **Fandango**. Race three CPU drivers through the hairpins and over the dirt banks. Each race lasts four laps. Collect cash and nitros, upgrade your truck in the Speed Shop and race Fandango again.
 
 ## Tracks
 
@@ -34,7 +34,25 @@ You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the U
 4. Pick a country with the arrows and **Enter** or **Space**, or click its flag or name. **Esc** steps back through setup and keeps your edits. The qualifying and Race 1 cards advance automatically.
 5. Once the grid appears, hold **W**. The starter releases the trucks after 1.5 seconds. Drive left across the checkered stripe, then steer **right** as you approach the bottom-left hairpin. Release the throttle to coast into tight turns.
 
-The scoreboard shows each truck’s lap above its remaining nitros, from pink to yellow, purple and silver. The clock shows minutes, seconds and hundredths (`M:SS.00`). Complete the circuit in order and cross the stripe again to advance to lap 2. Look for a cash bag at the lower-left turn ten seconds into the race. The first truck to pick it up earns $10,000. There are no purchases or career progression.
+The scoreboard shows each truck’s lap above its remaining nitros, from pink to yellow, purple and silver. The clock shows minutes, seconds and hundredths (`M:SS.00`). Complete the circuit in order and cross the stripe again to advance to lap 2. The bell signals your fourth lap. The first truck to finish that lap ends the race for everyone.
+
+## From the podium to the next race
+
+Watch for cash bags and blue nitro bottles at eight spots around Fandango. Any truck can collect them. Stay low to pick one up. Successive bags are worth $10,000 to $50,000, and bottles add one to nine boosts. The HUD shows your cash collected this race.
+
+First through fourth pay **$150,000, $100,000, $80,000 and $70,000** respectively. Your pickups add to your prize, and each $1,000 earned scores one point. The winner gets a trophy and their country's anthem. The three IVAN drivers share their own victory cue. If nobody finishes within 100 seconds, the race times out without cash or points.
+
+Press **Enter**, **Space** or click to skip one timed screen. In the Speed Shop, select a part with the **arrow keys** and buy with **Enter** or **Space**, or click a part to buy it. Each purchase takes effect immediately for the next grid.
+
+| Part | Price | Effect |
+| --- | ---: | --- |
+| Nitro | $10,000 | One additional boost, up to 99 |
+| Accel | $80,000 | Reach cruising speed faster |
+| Tires | $40,000 | Slide less as you turn |
+| T. Spd | $100,000 | Increase the engine speed limit |
+| Shks. | $60,000 | Reduce lift on jumps |
+
+Each permanent part has six levels. Choose **Next Race** to race Fandango again with your remaining money, nitros and upgrades. You can keep racing after a loss. Reload the page to start a fresh session.
 
 ## Driving controls
 
@@ -43,7 +61,7 @@ The scoreboard shows each truck’s lap above its remaining nitros, from pink to
 | W or ↑ | Accelerate |
 | A / D or ← / → | Steer relative to the truck’s nose |
 | Space | Use one nitro per press. Tap again to stack boosts. |
-| R | Restart all four trucks with 25 nitros each. Keep your name and flag. |
+| R | Restart the current race with its starting inventory and discard this attempt’s pickups. |
 | Esc | Pause or resume the entire race |
 | F | Toggle physics and collision diagnostics |
 | J or Music button | Open the soundtrack player. During name entry, J types a letter and the music note still works. |
@@ -57,13 +75,13 @@ Press **J** or click the music note next to the speaker at any time. The game an
 
 Press **Esc**, **J** or **Back to game** to return to the same spot in the game and its music. If you were already paused, the game stays paused. Listening to another track leaves the race soundtrack unchanged.
 
-The game plays NES menu and racing effects over a synthesized truck motor. You hear your own skids, nitros, landings and collisions, plus the starting signal and any truck’s cash pickup. The original final-lap bell sounds when you enter lap 4. You can keep racing after the bell.
+The game plays NES menu and racing effects over a synthesized truck motor. You hear your own skids, nitros, landings and collisions, plus the starting signal and any truck’s cash or nitro pickup. The original final-lap bell sounds when you enter lap 4.
 
 ## Build and test
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Checks setup, driving, grid timing, CPU recovery, contacts, lap scoring and the cash pickup. Replays three consecutive solo circuits through 13 checkpoints each. |
+| `npm test` | Checks setup, driving, grid timing, CPU recovery, contacts, lap scoring, race results, pickups and upgrades. Replays three consecutive solo circuits through 13 checkpoints each. |
 | `npm run test:browser` | Drives the opening, race and solo regression in installed Chrome via Playwright. Saves 4:3 and 16:9 captures in `artifacts/`. Start the dev server first and set `GAME_URL` to its loopback URL if the port differs from 5173. |
 | `npm run build` | Type-checks the project and builds into `dist/`. |
 | `npm run preview` | Serves the production build locally. |

@@ -74,3 +74,25 @@ test('skipping to the grid discards a late title load', async t => {
   assert.deepEqual(starts.map(s => s.buffer), [0x05])
   assert.ok(!starts[0].stopped)
 })
+
+test('finish, every national anthem, IVAN, silent points and the shop use the NES cues', async t => {
+  const { score, starts } = player(t)
+  for (const [country, id] of [9,12,13,14,8,11,15,10,16].entries()) {
+    score.scene('finish')
+    await flush()
+    assert.equal(starts.at(-1)?.buffer, 19)
+    score.scene('podium', country === 8 ? undefined : country)
+    await flush()
+    assert.equal(starts.at(-1)?.buffer, id)
+    assert.equal(starts.at(-1)?.loop, false)
+    const length = starts.length
+    score.scene('points')
+    score.scene('total')
+    await flush()
+    assert.equal(starts.length, length)
+    assert.ok(starts.at(-1)?.stopped)
+    score.scene('upgrades')
+    await flush()
+    assert.equal(starts.at(-1)?.buffer, 17)
+  }
+})

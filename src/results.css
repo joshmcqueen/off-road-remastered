@@ -1,0 +1,138 @@
+body:is([data-scene="finish"],[data-scene="timeout"]) #play { visibility: visible }
+body:is([data-scene="finish"],[data-scene="timeout"]) #scene { background: transparent }
+body:is([data-scene="finish"],[data-scene="timeout"]) :is(aside,footer) { visibility: hidden }
+.finish-banner {
+  position: absolute;
+  top: 44%;
+  width: 100%;
+  background: linear-gradient(90deg,transparent,#120d27ef 30% 70%,transparent);
+  text-align: center;
+  font: min(9vh,7vw)/1.5 var(--type);
+  color: #ffdf52;
+  text-shadow: .04em .06em #bd3319, .08em .1em #100b21;
+  transform: rotate(-4deg) skewX(-12deg);
+}
+.finish-banner strong { font-weight: 400 }
+.ceremony, .points-card {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  font: min(3.25vh,2.7vw)/1.12 var(--type);
+}
+.ceremony {
+  width: min(118vh,98vw);
+  height: min(92vh,76.4vw);
+  grid-template-columns: repeat(4,1fr);
+  gap: .75%;
+}
+.ceremony article {
+  position: relative;
+  /* Two high platforms with flags below, two low ones with flags above. */
+  --step: 15%;
+}
+.ceremony article:nth-child(n+3) { --step: 0% }
+.ceremony header, .plaque {
+  position: absolute;
+  width: 100%;
+  border: .1em solid #1b0c13;
+  background:
+    radial-gradient(circle at .31em .31em,#fff5c1 .042em,#6b3b23 .075em,transparent .102em) 0 0 / calc(100% - .62em) calc(100% - .62em),
+    linear-gradient(120deg,transparent 40%,#fff1 40% 52%,transparent 52% 55%,#fff1 55% 58%,transparent 58%),
+    linear-gradient(color-mix(in srgb,var(--paint) 85%,white),var(--paint) 12%,color-mix(in srgb,var(--paint) 72%,#210821));
+  box-shadow: inset .1em .1em #fff7cbba, inset -.09em -.11em #250b26a8;
+}
+.ceremony header {
+  --paint: color-mix(in srgb,var(--team) 78%,#130720);
+  height: 22.5%;
+  display: grid;
+  align-content: center;
+  padding: 0 .8em;
+  color: #fff9dc;
+  text-shadow: .06em .08em #130b23;
+}
+.ceremony header > strong {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.17em;
+  font-weight: 400;
+  margin-bottom: .25em;
+  white-space: nowrap;
+}
+.ceremony header > div { display: flex; justify-content: space-between; font-size: .85em }
+.ceremony header div span { color: white }
+.ceremony :is([data-driver="1"],[data-driver="3"]) header {
+  --paint: var(--team);
+  color: #221525;
+  text-shadow: 0 .055em #fff6ce8a;
+}
+.ceremony :is([data-driver="1"],[data-driver="3"]) header div span { color: inherit }
+.portrait {
+  position: absolute;
+  width: 100%;
+  height: 49%;
+  bottom: calc(var(--step) + 6.6%);
+  overflow: hidden;
+}
+.ceremony article:first-child .portrait {
+  height: 56%;
+  bottom: calc(var(--step) + 6%);
+}
+.podium-pair {
+  display: block;
+  width: 200%;
+  height: 200%;
+}
+/* The champion pose has more side padding. Frame it a little tighter. */
+.podium-pair[data-pose="winner"] {
+  width: 236%;
+  margin-left: -9%;
+}
+/* Right-hand winners sit 32 px left of center in their 512 px cells. */
+.ceremony :is([data-driver="1"],[data-driver="3"]) [data-pose="winner"] {
+  margin-left: calc(-9% + 118% * 32 / 512);
+}
+.platform {
+  position: absolute;
+  bottom: var(--step);
+  inset-inline: 5%;
+  height: 7.5%;
+  background: linear-gradient(90deg,#592604,#b16813 15%,#8f4a0b 78%,#602509);
+  box-shadow: inset .1em 0 #eaa847, inset -.1em 0 #472510, inset 0 -.13em #e6a542, inset 0 .82em #36131aaa;
+}
+.platform::before {
+  content: '';
+  position: absolute;
+  inset: 0 -5.55% auto;
+  height: 38%;
+  background:
+    linear-gradient(#fff3bf 0 12%,#e9a538 12% 37%, #663108 37% 53%, #ffc756 53% 66%, #a35810 66% 90%,#552708 90%);
+  clip-path: polygon(0 0,100% 0,100% 48%,96% 48%,96% 100%,4% 100%,4% 48%,0 48%);
+}
+.plaque {
+  --paint: #b16411;
+  bottom: 0;
+  height: 14.4%;
+  display: grid;
+  place-items: center;
+}
+.ceremony article:nth-child(n+3) .plaque { bottom: auto; top: 23% }
+.plaque svg { width: 55%; filter: drop-shadow(.04em .065em .02em #220f12c9) }
+.points-card { width: min(97vh, 78vw); height: min(86vh, 65vw); font-size: min(4.9vh, 3.9vw) }
+.points-card div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: color-mix(in srgb,var(--team) 60%,white);
+  letter-spacing: .06em;
+}
+.points-card b {
+  width: 1.2em;
+  text-align: center;
+  font: 2.65em/.98 var(--type);
+  color: var(--team);
+  background: repeating-linear-gradient(135deg,white 0%,var(--team) 17%,#fff9 20%,var(--team) 22%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(.055em .055em color-mix(in srgb,var(--team) 52%,black));
+}

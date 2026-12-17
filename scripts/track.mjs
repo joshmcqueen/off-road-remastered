@@ -12,6 +12,7 @@ export function extractTrack(read) {
   const hints = pointer(3, 0xfb49, 16)
   if (byte(3, hints + 60) !== 255) throw new Error('Unexpected Fandango route length')
   return {
+    pickupSprites: read(3, pointer(3, 0xfaa9), 16),
     spawn: [byte(3, 0xfa71 + course), byte(3, 0xfa81 + course), 0],
     origin: [byte(2, 0x8b36 + course)],
     heights: read(2, pointer(2, 0x8b16), 32 * 19),

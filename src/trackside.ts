@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { assembly } from './assembly.ts'
-import { moneyBag, sampleHeight } from './track.ts'
+import type { Race } from './race.ts'
+import { sampleHeight } from './track.ts'
 
 const { sin, cos, PI } = Math
 const { smoothstep } = THREE.MathUtils
@@ -96,10 +97,8 @@ export function createMarshal(parent: THREE.Group) {
 }
 
 /** A small, tied canvas sack with a raised dollar stamp facing the camera. */
-export function createMoneyBag(parent: THREE.Group) {
-  const {x, y} = moneyBag
+export function createPickup(parent: THREE.Group) {
   const group = new THREE.Group()
-  group.position.set(x, sampleHeight(x, y), y)
   parent.add(group)
   const profile = [[0,-3.2], [2.4,-3.2], [3.27,-2.6], [3.68,-1.45], [3.5,-.1],
     [2.8,1.28], [1.09,2.46], [.81,2.91], [1.85,4.15], [1.42,4.15], [0,3.64]]
@@ -120,12 +119,65 @@ export function createMoneyBag(parent: THREE.Group) {
   shadow.position.y = .08
   group.add(shadow)
 
-  return (tick: number, visible: boolean) => {
-    group.visible = visible
-    if (!visible) return
-    const bob = .5 + .5 * sin(tick * .11)
+  const bottle = assembly()
+  bottle.bar(0x0b63ec, 2.65, [0,-3,0], [0,2,0])
+  bottle.bar(0x52f3ff, 2.1, [0,2,0], [0,2.8,0])
+  bottle.bar(cream, 1.1, [0,2.8,0], [0,3.6,0])
+  bottle.box(0xff381f, 0,4,0, 3.7,1,1.5)
+  bottle.bar(ink, 2.7, [0,-3.3,0], [0,-2.6,0])
+  bottle.box(gold, .28,1,2.7, 1.6,2.7,.2, -.48)
+  bottle.box(gold, -.18,-.92,2.7, 1.4,2.6,.2, -.59)
+  bottle.box(cream, -1.77,.3,2.05, .45,3.3,.2)
+  const nitro = solid(bottle)
+  group.add(nitro)
+
+  const label = document.createElement('canvas')
+  label.width = 192
+  label.height = 64
+  const ctx = label.getContext('2d')!
+  const texture = new THREE.CanvasTexture(label)
+  texture.colorSpace = THREE.SRGBColorSpace
+  const popup = new THREE.Sprite(new THREE.SpriteMaterial({map: texture, depthTest: false, depthWrite: false}))
+  popup.scale.set(27, 9, 1)
+  popup.renderOrder = 30
+  group.add(popup)
+  let last: Race['pickups']['collected']
+
+  return (race?: Race) => {
+    const item = race?.pickups.active ?? race?.pickups.collected
+    group.visible = !!item
+    if (!item || !race) return
+    const {x, y} = item.site
+    group.position.set(x, sampleHeight(x, y), y)
+    const collected = race.pickups.collected
+    popup.visible = !!collected
+    shadow.visible = !collected
+    bag.visible = !collected && item.kind === 'cash'
+    nitro.visible = !collected && item.kind === 'nitro'
+    if (collected) {
+      if (last !== collected) {
+        last = collected
+        ctx.clearRect(0,0,192,64)
+        ctx.fillStyle = ['#ff85ca','#ffe253','#d4a0ff','#fff'][collected.driver]
+        ctx.strokeStyle = '#141326'
+        ctx.lineWidth = 9
+        ctx.lineJoin = 'round'
+        ctx.font = 'bold 47px sans-serif'
+        ctx.textAlign = 'center'
+        const text = item.kind === 'cash' ? '+$' + item.amount/1000 + 'K' : '+' + item.amount + ' N₂O'
+        ctx.strokeText(text, 96,50)
+        ctx.fillText(text, 96,50)
+        texture.needsUpdate = true
+      }
+      const age = race.ticks - collected.tick
+      popup.position.y = 7 + age * .08
+      popup.material.opacity = Math.min(1, (100 - age) / 30)
+      return
+    }
+    const bob = .5 + .5 * sin(race.ticks * .11)
     shadow.scale.setScalar(1 - .16 * bob)
-    bag.position.y = 4 + bob * 1.16
-    bag.rotation.set(-PI / 4, 0, .09 * sin(tick * .074))
+    const mesh = bag.visible ? bag : nitro
+    mesh.position.y = 4 + bob * 1.16
+    mesh.rotation.set(-PI / 4, 0, .09 * sin(race.ticks * .074))
   }
 }

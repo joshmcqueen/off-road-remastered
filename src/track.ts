@@ -155,7 +155,6 @@ export const startingGrid = [
   { x: 135, y: 233 }, { x: 152, y: 233 },
 ]
 export const stripe = { x: 119, y: 227, rake: -0.4 }
-export const moneyBag = { x: 18, y: 220, tick: 600, amount: 10_000 }
 
 // Representative points in the 12 directional zones at $FD19, in race order.
 export const route = [
@@ -275,3 +274,20 @@ function collide(x: number, y: number, tx: number, ty: number) {
 }
 
 export const world: World = { spawn, sample, collide }
+
+// $FAA9 points to sprite corners in projected coordinates. Find the road
+// beneath the middle of each hit box instead of treating sprite Y as world Y.
+export const pickupSites = Array.from({ length: 8 }, (_, i) => {
+  const left = track.pickupSprites[2 * i], top = track.pickupSprites[2 * i + 1]
+  const x = left + 4
+  let y = 0, best = Infinity
+  for (let row = origin; row < origin + 144; row++) {
+    if (!isDrivable(x, row)) continue
+    const error = Math.abs(row - sampleHeight(x, row) - (top + 4))
+    if (error < best) {
+      best = error
+      y = row
+    }
+  }
+  return { x, y, left, top }
+})

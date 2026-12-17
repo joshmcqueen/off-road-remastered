@@ -1,3 +1,4 @@
+import type { Race } from './race.ts'
 import { direction } from './physics.ts'
 import { isDrivable, route } from './track.ts'
 import type { Input, State } from './types.ts'
@@ -106,11 +107,35 @@ export function cpuInput(i: number, trucks: readonly State[]): Input {
   const goal = blocked ? escape(s, dx, dy) : { x: dx, y: dy }
   const error = Math.atan2(nose.y * goal.x - nose.x * goal.y, nose.x * goal.x + nose.y * goal.y)
   const brake = Math.abs(error) > driver.corner || (blocked && s.speed >= 30)
-  const straight = s.y < 122 && s.x > driver.boost && s.x < 100 && s.speed >= 48 && s.speed <= 55
+  const straight = s.y < 122 && s.x > driver.boost && s.x < 100 && s.speed >= 48 && s.speed <= 84
   return {
     throttle: (!queued || s.tick >= 36) && (!brake || s.speed < 22),
     left: error > .13,
     right: error < -.13,
     nitro: straight && nose.x === 1 && drift.x === 1 && !s.drifting,
   }
+}
+
+// $EDAA updates one driver every other tick. Feed the NES pace into the
+// engine as a target so the remaster's driver can still brake for a corner.
+export function adjustPace(race: Race) {
+  if (race.ticks & 1) return
+  const i = (race.ticks >> 1) & 3
+  if (!i) return
+  const { trucks, laps, gates, catchUp, number } = race
+  const behind = laps[i] < laps[0] || (laps[i] === laps[0] && gates[i] < gates[0])
+  const close = catchUp >= 60 && laps[i] === laps[0] && gates[i] <= gates[0] + 2
+  // $07E2 starts at 32, grows every other race then every race from 10.
+  const increases = Math.floor(Math.min(number, 10) / 2) + Math.max(0, number - 10)
+  const front = Math.min(68, 32 + 2 * increases)
+  const target = trucks[0].speed + catchUp - (3 - i) * 28
+  race.pace[i] = behind || close ? Math.max(48, Math.min(84, target)) : front
+}
+
+// $EDC9 periodically restores the base speed and $D848 brings it back to
+// at least 48. Split that cycle evenly to keep the opening field near 75s
+// with our driving lines, while retaining full speed for jumps and boosts.
+export function rivalTarget(race: Race, i: number) {
+  const phase = (race.ticks - i * 2) & 7
+  return phase >= 1 && phase <= 4 ? race.pace[i] : Math.max(48, race.pace[i])
 }

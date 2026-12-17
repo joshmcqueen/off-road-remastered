@@ -54,7 +54,9 @@ export function start(solo = false) {
   const opening = new Opening()
   const { setup } = opening
   const hud = new Hud(element('#hud'))
-  let race = createRace()
+  const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
+  let seed = newSeed()
+  let race = createRace(setup.session, seed)
   let view: ReturnType<typeof createRenderer> | undefined
   let lastFrame: number | undefined
   let fps = 60
@@ -97,10 +99,15 @@ export function start(solo = false) {
   function scene(name: Scene) {
     document.body.dataset.scene = name
     music.title = name === 'shop' ? 'Original NES soundtrack' : 'Original NES soundtrack (J)'
-    audio.setScene(name)
+    const winner = setup.session.result?.order[0]
+    audio.setScene(name, winner === 0 ? setup.country : undefined)
   }
 
   function showGrid() {
+    if (race.number !== setup.session.number) {
+      seed = newSeed()
+      race = createRace(setup.session, seed)
+    }
     if (solo) race.grid = 0
     panel.classList.remove('right')
     prewarm()
@@ -191,7 +198,7 @@ export function start(solo = false) {
     event.preventDefault()
     if (repeat) return
     if (code === 'KeyR') {
-      race = createRace()
+      race = createRace(setup.session, seed)
       showGrid()
     } else if (code === 'Escape') {
       setPaused(!paused)
@@ -213,10 +220,12 @@ export function start(solo = false) {
       race.ticks++
       return
     }
+    if (race.order) return
     const { grid } = race
+    const usedNitro = !grid && input.nitro && !player.nitroHeld && player.nitros > 0
     stepRace(race, input)
     if (grid && !race.grid) scene('race')
-    audio.update(race, input.throttle)
+    audio.update(race, input.throttle, usedNitro)
   }
 
   function frame(now: number) {
@@ -224,6 +233,9 @@ export function start(solo = false) {
     lastFrame = now
     if (!document.hidden && !dialog.open) {
       if (setup.scene !== 'grid') {
+        if (setup.scene === 'finish' || setup.scene === 'timeout') {
+          view!.render(race, 0, false, 120 - setup.remaining * .06)
+        }
         if (opening.advance(elapsed)) showCard()
       } else if (!paused || redraw) {
         if (elapsed > 0) fps += (1000 / elapsed - fps) * 0.08
@@ -232,6 +244,11 @@ export function start(solo = false) {
         if (debug) diagnostics(race.trucks[0], fps)
         view!.render(solo ? race.trucks[0] : race, paused ? 0 : Math.min(0.1, elapsed / 1000), debug)
         redraw = false
+        if (race.order) {
+          clearInput()
+          setup.finishRace(race)
+          showCard()
+        }
       }
     }
     requestAnimationFrame(frame)

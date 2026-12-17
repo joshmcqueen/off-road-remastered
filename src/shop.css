@@ -176,3 +176,55 @@
   background: currentColor;
   box-shadow: 0 .08em #a51318;
 }
+
+.parts {
+  position: absolute;
+  inset: 18% 4% 0;
+  display: grid;
+  grid-template-columns: repeat(2,1fr);
+  grid-template-rows: repeat(3,1fr) 1.65em;
+  gap: .19em;
+  font: min(2.5vh,1.875vw)/1 var(--type);
+}
+.parts button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  padding: .24em .13em .15em;
+  color: #180c20;
+  font: inherit;
+  text-transform: uppercase;
+  border: .1em solid #ff684a;
+  background: linear-gradient(130deg,#ffbf87,#ff7546 43%,#d72112);
+  box-shadow: inset .08em .09em #ffca8f, inset -.1em -.1em #8c0b11;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.parts button > span { font-size: .84em }
+.parts button > svg { width: 84%; flex: 1; min-height: 0; margin: .1em; filter: drop-shadow(.06em .07em #660b23) }
+.parts button[aria-disabled=true] { cursor: default; background: linear-gradient(135deg,#e58d73,#a7382b) }
+.parts button[aria-current=true]::after {
+  content: '';
+  position: absolute;
+  inset: -.24em;
+  border: .2em solid #fff7c4;
+  clip-path: polygon(0 0, 30% 0,30% 23%,70% 23%,70% 0,100% 0,100% 23%,70% 23%,70% 77%,100% 77%,100% 100%,70% 100%,70% 77%,30% 77%,30% 100%,0 100%,0 77%,30% 77%,30% 23%,0 23%);
+  z-index: 2;
+}
+.parts button:hover, .parts button[aria-current=true] { filter: brightness(1.24) }
+.parts small {
+  display: flex;
+  width: 95%;
+  height: 1.22em;
+  padding: .13em;
+  gap: .12em;
+  background: #190d1f;
+  color: #fff7bf;
+  justify-content: center;
+  font-size: .72em;
+}
+.parts i { flex: 1; background: #6d2630 }
+.parts i.filled { background: linear-gradient(#fff9a7,#ffb500) }
+.parts output { grid-column: 1/-1; align-self: center; color: #ffde86; font: 700 1em/1 'Barlow Condensed',sans-serif }

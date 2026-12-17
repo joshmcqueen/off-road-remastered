@@ -1,5 +1,5 @@
 import catalog from './generated/music.json' with { type: 'json' }
-import type { Card } from './setup.ts'
+import { countries, type Card } from './setup.ts'
 
 export type Scene = Card | 'grid' | 'race'
 export const tracks = catalog.map(track => ({
@@ -40,11 +40,13 @@ export class Score {
     return pending
   }
 
-  scene(scene: Scene) {
+  scene(scene: Scene, winnerCountry?: number) {
     // The Race 1 card lets qualifying ring out without starting a new cue.
     if (scene === 'race1') return
-    const track = scene === 'credits' ? undefined :
-      scene === 'qualifying' ? qualifying :
+    const track = ['credits', 'points', 'total', 'timeout', 'nextRace'].includes(scene) ? undefined :
+      scene === 'finish' ? tracks.find(t => t.id === 0x13) :
+      scene === 'podium' && winnerCountry !== undefined ? tracks.find(t => t.title === countries[winnerCountry]) :
+      scene === 'qualifying' || scene === 'podium' ? qualifying :
       scene === 'grid' || scene === 'race' ? fandango : menu
     if (track === this.current && scene !== 'grid') return
 

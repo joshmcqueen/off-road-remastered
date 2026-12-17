@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { createCourse, elevation } from './course.ts'
 import { createTruck } from './truck.ts'
 import { createStadium } from './stadium.ts'
-import { createMarshal, createMoneyBag } from './trackside.ts'
+import { createMarshal, createPickup } from './trackside.ts'
 import { createPennants } from './pennants.ts'
 import { contactPaths, startingGrid } from './track.ts'
 import type { Race } from './race.ts'
@@ -72,7 +72,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   createStadium(map)
   const pennants = createPennants(map)
   const marshal = createMarshal(map)
-  const bag = createMoneyBag(map)
+  const pickup = createPickup(map)
   const trucks = startingGrid.map((_, i) => {
     const group = new THREE.Group()
     map.add(group)
@@ -105,7 +105,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   }
   resize()
 
-  function render(s: Race | State, dt: number, debug: boolean) {
+  function render(s: Race | State, dt: number, debug: boolean, finishTick = 0) {
     // The solo replay fixture supplies only the original player's State.
     const racing = 'trucks' in s
     const field = racing ? s.trucks : [s]
@@ -114,8 +114,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       group.visible = i < field.length
       if (group.visible) update(field[i], dt, flightCeiling)
     })
-    marshal(racing ? s.ticks - s.grid : 0, racing)
-    bag(racing ? s.ticks : 0, racing && s.bag)
+    if (racing && s.order?.length) marshal(11 + finishTick % 60, true)
+    else marshal(racing ? s.ticks - s.grid : 0, racing)
+    pickup(racing ? s : undefined)
     diagnostics(field[0], debug)
     renderer.render(scene, camera)
   }
