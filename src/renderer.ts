@@ -140,7 +140,13 @@ function createField(circuit: Circuit) {
   const trucks = circuit.startingGrid.map((_, i) => {
     const group = new THREE.Group()
     root.add(group)
-    return { group, ...createTruck(group, i, circuit) }
+    const truck = createTruck(group, i, circuit)
+    // Paint the wall-mounted scenery first, then rail depth (1), then
+    // trucks. Transparent decals, shadows and dust already run last.
+    group.traverse(node => {
+      if (node instanceof THREE.Mesh && !node.material.transparent) node.renderOrder = 2
+    })
+    return { group, ...truck }
   })
   const diagnostics = createOverlay(root, circuit)
   return { root, offset, circuit, props, pennants, marshal, pickup, trucks, diagnostics }

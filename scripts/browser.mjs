@@ -756,7 +756,7 @@ async function checkRail(course, points) {
   const samples = await page.locator('#course-preview img').evaluate(async (img, {course, points}) => {
     const {getCircuit} = await import('/circuit.ts')
     const {paintTrack} = await import('/trackTexture.ts')
-    const texture = paintTrack(img, getCircuit(course))
+    const {texture} = paintTrack(img, getCircuit(course))
     const ctx = texture.image.getContext('2d'), scale = texture.image.width / 256
     const samples = points.map(([x, y]) =>
       Array.from(ctx.getImageData((x + .5) * scale, (y + .5) * scale, 1, 1).data))
@@ -768,6 +768,63 @@ async function checkRail(course, points) {
     const matches = ink === 'red' ? r > 140 && g < 80 && b < 80 : r > 160 && g > 140 && b > 120
     assert.ok(matches, `${course.name} missing ${ink} rail at (${x}, ${y}): ${samples[i]}`)
   }
+}
+
+// Render legal wall contacts through the real camera and depth buffer.
+// Sample the same part of a white panel that a tire would otherwise cover.
+async function checkOcclusion() {
+  const pixels = await page.evaluate(async () => {
+    const {createRenderer} = await import('/renderer.ts')
+    const {createRace} = await import('/race.ts')
+    const {Session} = await import('/session.ts')
+    const {originalCourses} = await import('/courses.ts')
+    const {courseImage} = await import('/courseImage.ts')
+    const canvas = document.createElement('canvas')
+    canvas.style.cssText = 'width:1600px;height:900px;visibility:hidden'
+    document.body.appendChild(canvas)
+    const view = createRenderer(canvas)
+    const session = new Session()
+    const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true})
+    const samples = {}
+    async function sample(id, x, y, points, lift = 0) {
+      const course = originalCourses.find(c => c.id === id)
+      session.selectCourse(course)
+      // Ensure the artwork is ready for the very first frame of this pose.
+      const image = new Image()
+      image.src = courseImage(course)
+      await image.decode()
+      const race = createRace(session)
+      if (!race.circuit.isDrivable(x, y)) throw Error('Off-road test position on ' + id)
+      const ground = race.circuit.elevation(x, y)
+      Object.assign(race.trucks[0], {x, y, ground, z:ground + lift, airborne:!!lift, facing:0, travel:0})
+      view.render(race, 1/60, false)
+      const snes = course.platform === 'snes'
+      const sy = canvas.height / (snes ? 242 : 228), sx = sy * (snes ? 1.22 : 1.16)
+      for (const [name, [u, row]] of Object.entries(points)) {
+        const left = canvas.width / 2 + (u - 128) * sx
+        const top = (row + (snes ? 32 : 30)) * sy
+        ctx.drawImage(canvas, Math.floor(left) - 1, Math.floor(top) - 1, 3, 3, 0, 0, 1, 1)
+        samples[name] = Array.from(ctx.getImageData(0, 0, 1, 1).data)
+      }
+    }
+    await sample('snes-wipeout', 112, 57.75, {divider:[117.5, 35.5], hood:[108.5, 29.5]})
+    await sample('snes-wipeout', 112, 92.25, {inFront:[116.5, 55.5]})
+    await sample('snes-wipeout', 112, 57.75, {airborne:[112, 27]}, 6)
+    await sample('snes-huevos-grande', 128, 122.5, {bank:[132.5, 68.5]})
+    await sample('fandango', 86, 121.75, {straight:[82.5, 25.5]})
+    await sample('wipeout', 112, 111.25, {dip:[107.5, 34.5]})
+    canvas.remove()
+    return samples
+  })
+  for (const key of ['divider', 'bank', 'straight', 'dip']) {
+    const [r,g,b] = pixels[key]
+    assert.ok(r > 150 && g > 130 && b > 110, `Expected white rail at ${key}, got ${pixels[key]}`)
+  }
+  for (const key of ['hood', 'inFront', 'airborne']) {
+    const [r,g,b] = pixels[key]
+    assert.ok(r > 150 && g < 75 && b > 70, `Expected visible pink truck at ${key}, got ${pixels[key]}`)
+  }
+  console.log('NES and SNES rail occlusion, near-side visibility and jump clearance passed.')
 }
 
 async function courses() {
@@ -828,6 +885,7 @@ async function courses() {
     }
   }
   console.log('All 24 course grids, layouts, HUD names, launches and active course previews passed.')
+  await checkOcclusion()
 }
 
 async function progression() {

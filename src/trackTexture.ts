@@ -126,6 +126,19 @@ function endcaps(id: string, rail: Float32Array, red: Float32Array) {
     panel(0, 137,134, 129,149, 129,154)
     panel(0, 159,103, 156,97, 160,90)
     panel(1, 175,57, 175,52, 181,46)
+  } else if (id === 'snes-hurricane-gulch') {
+    // The climb beside the starting grid begins after the back row.
+    // Keep the bottom rail alongside the road up to the crest.
+    for (let x = 136; x < 170; x++) {
+      const top = Math.max(168, Math.min(186, 184 - (x - 148) * .75))
+      const oldTop = Math.max(168, 185 - (x - 136))
+      const color = red[x + oldTop * width]
+      for (let y = 168; y < 191; y++) {
+        const i = y * width + x
+        rail[i] = clamp(Math.min(y + 1 - top, top + 5 - y))
+        red[i] = rail[i] * color
+      }
+    }
   } else if (id === 'snes-huevos-grande') {
     // The ridge leaves just one row of white paint above the right bank.
     // Carry the panel down the slope to meet the red stripe on both sides.
@@ -322,7 +335,7 @@ function nesTerrain(ctx: CanvasRenderingContext2D, circuit: Circuit) {
   return { paint, shift, road: smooth(smooth(road)) }
 }
 
-export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.CanvasTexture {
+export function paintTrack(image: HTMLImageElement, circuit: Circuit) {
   const canvas = document.createElement('canvas')
   canvas.width = stride
   canvas.height = height * scale
@@ -335,6 +348,7 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
   const terrain = circuit.course.platform === 'nes' ? nesTerrain(ctx, circuit) : undefined
   const output = ctx.createImageData(canvas.width, canvas.height)
   const pixels = output.data
+  const mask = new Uint8Array(canvas.width * canvas.height)
   for (let y = 0; y < canvas.height; y++) {
     const v = Math.max(0, Math.min(height - 1.001, (y + .5) / scale - .5))
     const row = Math.floor(v) * width, fy = v % 1
@@ -388,6 +402,7 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
       // Steep coverage ramps leave only one texel of antialiasing.
       const coverage = sample(wall, i, fx, fy)
       const paint = clamp((coverage - .44) * 9)
+      if (paint >= .5) mask[p / 4] = 1
       if (paint) {
         const red = clamp((sample(stripe, i, fx, fy) / coverage - .44) * 9)
         const below = row + width * 2 < size ? sample(wall, i + width, fx, fy) : coverage
@@ -421,5 +436,5 @@ export function paintTrack(image: HTMLImageElement, circuit: Circuit): THREE.Can
   paintBleachers(ctx, circuit.course.id)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  return texture
+  return { texture, mask, scale }
 }

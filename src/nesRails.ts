@@ -66,6 +66,17 @@ export function alignNesRails(id: string, rail: Float32Array, red: Float32Array)
       }
     }
   } else if (id === 'wipeout') {
+    // The upper straight drops twelve units into the dip. Its divider
+    // was level across the whole span, burying the truck at the bottom.
+    for (let x = 80; x < 184; x++) {
+      const top = 24 + Math.min(x + .5 - 80, 183.5 - x, 48) / 4
+      const color = red[x + 24 * width]
+      for (let y = 24; y < top + 5; y++) {
+        const i = y * width + x
+        rail[i] = Math.max(0, Math.min(1, y + 1 - top))
+        red[i] = rail[i] * color
+      }
+    }
     // Continue the white diagonal to the red panel at column 208.
     for (let step = 0; step < 6; step++) {
       const row = (120 + step) * width
