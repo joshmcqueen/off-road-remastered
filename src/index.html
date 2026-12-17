@@ -10,7 +10,7 @@
 </head>
 <body>
   <main id="play">
-    <canvas aria-label="Fandango dirt stadium. Drive the pink truck, facing left on the starting grid." aria-describedby="controls"></canvas>
+    <canvas aria-label="Dirt stadium. Drive the pink truck." aria-describedby="controls"></canvas>
     <header id="hud"></header>
     <footer id="controls" aria-label="Driving controls">
       <div><kbd data-code="KeyW">W</kbd><kbd data-code="ArrowUp">↑</kbd> Drive</div>
@@ -19,9 +19,14 @@
       <div><kbd data-code="KeyR">R</kbd> Reset</div>
       <div><kbd data-code="Escape">Esc</kbd> <span id="pause-label">Pause</span></div>
       <div><kbd data-code="KeyF">F</kbd> Debug</div>
+      <button type="button" data-levels aria-label="Level Select" aria-keyshortcuts="L"><kbd>L</kbd> Level Select</button>
     </footer>
-    <div id="pause" role="status" hidden>
-      <div><strong>Paused</strong><span><kbd>Esc</kbd> Resume</span></div>
+    <div id="pause" hidden>
+      <div>
+        <strong role="status">Paused</strong>
+        <span><kbd>Esc</kbd> Resume</span>
+        <button type="button" data-levels aria-label="Level Select" aria-keyshortcuts="L"><kbd>L</kbd> Level Select</button>
+      </div>
     </div>
     <aside hidden><b>Physics &nbsp;/&nbsp; 60 Hz</b><pre></pre><span>+ &nbsp;Truck center &nbsp;·&nbsp; Wall limits</span></aside>
   </main>

@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { keys, Setup } from '../src/setup.ts'
+import { createRace } from '../src/race.ts'
+import { originalCourses, customCourses } from '../src/courses.ts'
+import { shopOrder } from '../src/session.ts'
 
 function shop() {
   const setup = new Setup()
@@ -33,6 +36,10 @@ test('attract cards advance, interactive screens wait, one action advances one c
   assert.equal(s.scene, 'flag')
   assert.equal(s.country, 0)
   s.advance(1000)
+  s.advance(60000)
+  assert.equal(s.scene, 'modes')
+  assert.equal(s.menuIndex, 0)
+  s.press('Enter')
   assert.equal(s.scene, 'qualifying')
   s.advance(4400)
   assert.equal(s.scene, 'race1')
@@ -53,12 +60,151 @@ test('direct keys, backtracking and alternate country', () => {
   s.press('Enter')
   s.press('Enter')
   s.press('Enter')
-  for (const scene of ['qualifying','country','shop','players']) {
+  s.press('Enter')
+  for (const scene of ['qualifying','modes','country','shop','players']) {
     s.press('Escape')
     assert.equal(s.scene, scene)
   }
   s.press('Enter')
   assert.equal(s.name, 'RFWD')
+  assert.equal(s.country, 1)
+})
+
+function modes() {
+  const s = shop()
+  for (const key of ['l', 'Enter', 'Enter', 'ArrowDown', 'Enter', 'Enter']) s.press(key)
+  assert.equal(s.scene, 'modes')
+  assert.equal(s.name, 'L')
+  assert.equal(s.country, 1)
+  return s
+}
+
+test('menu navigation, empty custom tracks and backtracking preserve the driver', () => {
+  const s = modes()
+  s.press('ArrowUp')
+  assert.equal(s.menuIndex, 2)
+  s.press(' ')
+  s.advance(60000)
+  assert.equal(s.scene, 'custom')
+  assert.deepEqual(customCourses, [])
+  assert.equal(s.selectOption(1), undefined)
+  s.press('l')
+  assert.equal(s.scene, 'levels')
+  assert.equal(s.inRunPicker, false)
+  s.press('Escape')
+  assert.equal(s.scene, 'custom')
+  s.press('Enter')
+  assert.equal(s.scene, 'modes')
+  assert.equal(s.menuIndex, 2)
+  s.press('ArrowUp')
+  s.press('Enter')
+  s.advance(60000)
+  assert.equal(s.scene, 'levels')
+  assert.equal(s.inRunPicker, false)
+  assert.equal(s.selectOption(1), undefined)
+  s.press('Escape')
+  assert.equal(s.menuIndex, 1)
+  s.press('Escape')
+  assert.equal(s.scene, 'country')
+  s.press('Escape')
+  assert.equal(s.scene, 'shop')
+  assert.equal(keys[s.cursor], 'FINISH')
+  assert.equal(s.name, 'L')
+  assert.equal(s.country, 1)
+})
+
+test('browsing from a timed card restores its clock and a completed Original run ends at modes', () => {
+  for (const skip of [true, false]) {
+    const s = modes()
+    s.press('Enter')
+    s.advance(2300)
+    s.press('L')
+    assert.equal(s.holdingRace, true)
+    s.advance(50000)
+    s.press('Escape')
+    assert.equal(s.scene, 'qualifying')
+    assert.equal(s.remaining, 2100)
+    s.advance(2100)
+    s.press('Enter')
+    const race = createRace(s.session)
+    race.order = [1,0,2,3]
+    s.finishRace(race)
+    for (const scene of ['finish', 'podium', 'points', 'total']) {
+      assert.equal(s.scene, scene)
+      assert.equal(s.session.points, 100)
+      if (skip) s.press('Enter')
+      else s.advance(s.remaining)
+    }
+    assert.equal(s.scene, 'modes')
+    assert.equal(s.session.points, 0)
+    assert.equal(s.session.cash, 0)
+    assert.equal(s.country, 1)
+    assert.equal(s.name, 'L')
+  }
+})
+
+test('free play keeps purchases through picker cancellation, then commits one new race', () => {
+  const s = modes()
+  s.press('l')
+  s.press(' ')
+  assert.equal(s.scene, 'grid')
+  const race = createRace(s.session)
+  assert.equal(race.course, originalCourses[0])
+  assert.equal(race.mode, 'free')
+  race.order = [0,1,2,3]
+  s.finishRace(race)
+  for (const scene of ['finish', 'podium', 'points']) {
+    assert.equal(s.scene, scene)
+    s.press('Enter')
+  }
+  assert.equal(s.scene, 'upgrades')
+  s.selectUpgrade(1)
+  const result = s.session.result
+  s.selectUpgrade(shopOrder.length)
+  assert.equal(s.scene, 'levels')
+  assert.equal(s.holdingRace, false)
+  assert.equal(s.inRunPicker, true)
+  s.press('Escape')
+  assert.equal(s.scene, 'upgrades')
+  assert.equal(s.cursor, shopOrder.length)
+  assert.equal(s.session.result, result)
+  assert.equal(s.session.number, 1)
+  s.press('Enter')
+  s.press('Enter')
+  assert.equal(s.scene, 'grid')
+  assert.equal(s.session.number, 2)
+  assert.equal(s.session.cash, 70000)
+  assert.equal(s.session.equipment.acceleration, 1)
+  assert.equal(s.session.result, undefined)
+})
+
+test('ending the run requires explicit confirmation, cancel returns to the same race', () => {
+  const s = modes()
+  s.selectOption(1)
+  s.selectOption(0)
+  s.session.cash = 10000
+  s.session.nitros = 6
+  const session = s.session
+  s.press('l')
+  s.press('ArrowDown')
+  s.press('Enter')
+  assert.equal(s.scene, 'exitRun')
+  assert.equal(s.holdingRace, true)
+  s.press('Enter')
+  assert.equal(s.scene, 'levels')
+  s.press('Escape')
+  assert.equal(s.scene, 'grid')
+  assert.equal(s.session, session)
+  assert.equal(s.session.nitros, 6)
+  s.press('l')
+  s.selectOption(1)
+  s.selectOption(1)
+  assert.equal(s.scene, 'modes')
+  assert.equal(s.holdingRace, false)
+  assert.equal(s.session.mode, 'original')
+  assert.equal(s.session.cash, 0)
+  assert.equal(s.session.nitros, 25)
+  assert.equal(s.name, 'L')
   assert.equal(s.country, 1)
 })
 

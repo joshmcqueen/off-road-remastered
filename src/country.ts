@@ -83,7 +83,7 @@ export function flag(i: number): string {
   return pennant('driver-flag', countries[i], designs[i])
 }
 
-const glove = `<svg class="country-cursor" viewBox="0 0 96 70" aria-hidden="true">
+export const glove = `<svg class="country-cursor" viewBox="0 0 96 70" aria-hidden="true">
   <g stroke="#110e1e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
     <path fill="#c7192b" d="M3 26L19 22 18 58 3 55 8 40Z"/>
     <path fill="#ff3827" d="M20 22L38 7Q49-2 56 7L66 19H84C97 19 95 33 85 34L67 35Q72 44 65 47Q68 55 60 56Q58 67 43 65L20 59Z"/>

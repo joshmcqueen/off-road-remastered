@@ -15,6 +15,7 @@
   aspect-ratio: 3.86;
   overflow: visible;
 }
+.pit-panorama > .pit-menu { aspect-ratio: 4.08 }
 .pit-panorama::after {
   content: '';
   position: absolute;

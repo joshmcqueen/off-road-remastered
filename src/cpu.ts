@@ -122,11 +122,11 @@ export function adjustPace(race: Race) {
   if (race.ticks & 1) return
   const i = (race.ticks >> 1) & 3
   if (!i) return
-  const { trucks, laps, gates, catchUp, number } = race
+  const { trucks, laps, gates, catchUp, difficulty } = race
   const behind = laps[i] < laps[0] || (laps[i] === laps[0] && gates[i] < gates[0])
   const close = catchUp >= 60 && laps[i] === laps[0] && gates[i] <= gates[0] + 2
   // $07E2 starts at 32, grows every other race then every race from 10.
-  const increases = Math.floor(Math.min(number, 10) / 2) + Math.max(0, number - 10)
+  const increases = Math.floor(Math.min(difficulty, 10) / 2) + Math.max(0, difficulty - 10)
   const front = Math.min(68, 32 + 2 * increases)
   const target = trucks[0].speed + catchUp - (3 - i) * 28
   race.pace[i] = behind || close ? Math.max(48, Math.min(84, target)) : front

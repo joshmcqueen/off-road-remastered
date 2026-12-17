@@ -41,6 +41,14 @@ const timer = () => page.locator('#timer').textContent()
 const scene = async expected => assert.equal(await page.getAttribute('body', 'data-scene'), expected)
 const nameIs = async name => assert.equal(await page.textContent('#driver-name'), '“' + name + '”')
 const jukebox = page.locator('#jukebox[open]')
+const option = index => page.locator(`[data-option="${index}"]`)
+
+async function through(...scenes) {
+  for (const next of scenes) {
+    await press('Enter')
+    await scene(next)
+  }
+}
 
 async function identity(name, country) {
   assert.equal(await page.textContent('#driver'), name)
@@ -78,9 +86,10 @@ async function alternate() {
   await press('Backspace')
   assert.ok(await key('FINISH').isDisabled())
   await scene('shop')
-  await press('m')
-  await nameIs('M')
+  await page.keyboard.type('ml')
+  await nameIs('ML')
   assert.equal(await page.getAttribute('#mute', 'aria-pressed'), 'false')
+  await press('Backspace')
   await press('Backspace')
   await page.keyboard.type('rfwad')
   await nameIs('RFWA')
@@ -107,8 +116,9 @@ async function alternate() {
   assert.equal(await page.getAttribute('[data-country="1"]', 'aria-pressed'), 'true')
   await page.locator('[data-country="3"]').click()
   await scene('flag')
-  await press('Enter')
-  await scene('qualifying')
+  await through('modes', 'qualifying')
+  await press('Escape')
+  await scene('modes')
   await press('Escape')
   await scene('country')
   assert.equal(await page.getAttribute('[data-country="3"]', 'aria-pressed'), 'true')
@@ -118,10 +128,7 @@ async function alternate() {
   await press('Backspace')
   await nameIs('R')
   await key('FINISH').click()
-  for (const next of ['country', 'flag', 'qualifying', 'race1']) {
-    await press('Enter')
-    await scene(next)
-  }
+  await through('country', 'flag', 'modes', 'qualifying', 'race1')
   await down('Space')
   await scene('grid')
   await page.waitForFunction(() => document.querySelector('#driver')?.textContent === 'R')
@@ -242,6 +249,55 @@ async function previewMusic() {
   await scene('title')
 }
 
+async function checkMenu() {
+  const visible = await page.locator('#scene button, #course-preview canvas').evaluateAll(items =>
+    items.every(item => {
+      const box = item.getBoundingClientRect()
+      return item.checkVisibility() && box.width > 0 && box.height > 0 &&
+        box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+    }))
+  assert.ok(visible, 'Menu or course preview is clipped')
+  assert.equal(await page.locator('[data-option][aria-current="true"]').count(), 1)
+}
+
+async function menus() {
+  await scene('modes')
+  assert.equal(await option(0).getAttribute('aria-current'), 'true')
+  await page.mouse.click(2, 2)
+  await advance(600)
+  await scene('modes')
+  await capture('modes', checkMenu)
+  await press('ArrowDown')
+  assert.equal(await option(1).getAttribute('aria-current'), 'true')
+  await capture('modes-level-select', checkMenu)
+  await press('Space')
+  await scene('levels')
+  await advance(600)
+  assert.equal(await page.locator('[data-option]').count(), 1)
+  assert.match(await option(0).textContent(), /Fandango/i)
+  const preview = page.locator('#course-preview canvas')
+  assert.ok(await preview.isVisible())
+  assert.ok(await preview.evaluate(canvas => {
+    const {width, height} = canvas
+    const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+    return pixels.some((value, i) => i % 4 === 0 && value > 128)
+  }), 'Missing course image')
+  await capture('levels', checkMenu)
+  await page.locator('[data-back]').click()
+  await scene('modes')
+  await option(2).click()
+  await scene('custom')
+  await page.mouse.move(0, 0)
+  await advance(600)
+  assert.match(await page.textContent('#scene'), /No custom tracks yet/i)
+  await capture('custom', checkMenu)
+  await press('Escape')
+  await scene('modes')
+  await option(0).click()
+  await page.mouse.move(0, 0)
+  await scene('qualifying')
+}
+
 async function opening() {
   await deterministicClock()
   await advance(60)
@@ -296,7 +352,7 @@ async function opening() {
   assert.equal(await page.getAttribute('[data-car="1"] .country-flag', 'aria-label'), 'Italy')
   await capture('flag')
   await advance(60)
-  await scene('qualifying')
+  await menus()
   await capture('qualifying')
   await advance(264)
   await scene('race1')
@@ -315,6 +371,16 @@ async function race() {
   assert.equal(await page.title(), 'Offroad Remastered')
   assert.equal(await page.textContent('.hud-course h1'), 'Fandango')
   await capture('fandango')
+  // Browsing takes no ticks from the existing 90-tick countdown.
+  await down('l')
+  await down('l')
+  await up('l')
+  await scene('levels')
+  await advance(180)
+  await capture('levels-in-run', checkMenu)
+  await press('Escape')
+  await scene('grid')
+  await advance(0)
   await press('f')
   await down('w')
   await down('Space')
@@ -335,6 +401,14 @@ async function race() {
   assert.equal(await page.textContent('[data-lap="0"]'), '1')
   await press('f')
   await capture('race')
+  await page.locator('#controls [data-levels]').click()
+  await scene('levels')
+  await advance(180)
+  await press('Escape')
+  await scene('race')
+  await advance(0)
+  assert.equal(await timer(), '0:01.00')
+  assert.equal(await page.locator('kbd.down').count(), 0)
 
   // Open mid-drive. Space can activate a track but must never spend a nitro.
   await press('j')
@@ -342,6 +416,7 @@ async function race() {
   await jukebox.locator('.pick').first().focus()
   await press('Space')
   await press('r')
+  await press('l')
   await advance(180)
   await scene('race')
   assert.equal(await timer(), '0:01.00')
@@ -369,10 +444,26 @@ async function race() {
   await advance(0)
   assert.ok(await page.locator('#pause').isVisible())
   await shot('paused')
+  await capture('paused')
   const parked = await page.screenshot()
   await advance(180)
   assert.equal(await timer(), '0:13.00')
   assert.ok(parked.equals(await page.screenshot()), 'field moved while paused')
+  await page.locator('#pause [data-levels]').click()
+  await scene('levels')
+  await option(1).click()
+  await scene('exitRun')
+  await page.mouse.move(0, 0)
+  await capture('exit-run', checkMenu)
+  await press('Escape')
+  await scene('levels')
+  await page.locator('[data-back]').click()
+  await scene('race')
+  await advance(0)
+  await advance(60)
+  assert.ok(await page.locator('#pause').isVisible())
+  assert.equal(await timer(), '0:13.00')
+  assert.equal(await page.textContent('#cash'), '$10,000')
   await press('j')
   await jukebox.waitFor()
   await press('j')
@@ -497,18 +588,12 @@ async function progression() {
   await scene('podium')
   assert.match(await page.locator('.ceremony strong').first().textContent(), /IVAN/)
   await capture('rival-podium', checkPodium)
-  for (const next of ['points', 'total', 'upgrades']) {
-    await press('Enter')
-    await scene(next)
-  }
-  await page.locator('[data-part="5"]').click()
-  await advance(60)
-  await scene('nextRace')
-  await press('Space')
-  await scene('grid')
-  await identity('JOSH', 'Italy')
+  await through('points', 'total')
+  await capture('total')
+  await advance(181)
+  await scene('modes')
 
-  // Playwright-only fixture. Stage the last crossing and a later timeout
+  // Playwright-only fixture. Stage the last crossing and both modes' timeouts
   // without exposing cheats or alternate inputs in the production game.
   const match = u => u.pathname === '/race.ts'
   await page.route(match, async route => {
@@ -518,7 +603,7 @@ async function progression() {
     await route.fulfill({response, body:body + `
       export function createRace(...args) {
         const r = makeRace(...args)
-        if (r.number === 1) {
+        if (r.mode === 'free' && r.number === 1) {
           r.laps[0] = 4
           r.gates[0] = 12
           r.trucks[0].x = 122
@@ -527,14 +612,20 @@ async function progression() {
           r.ticks = 4589
           r.cash[0] = 50000
         }
-        if (r.number === 3) r.ticks = 5999
+        if (r.mode === 'original' || r.number === 3) r.ticks = 5999
         return r
       }`})
   })
   await page.reload()
   await advance(0)
-  for (const k of ['Enter','Enter','Enter','j','o','s','h','Enter','Enter','Enter','Enter','Enter','Enter']) await press(k)
+  await through('title', 'players', 'shop')
+  await page.keyboard.type('josh')
+  await through('trophies', 'country', 'flag', 'modes')
+  await option(1).click()
+  await scene('levels')
+  await option(0).click()
   await scene('grid')
+  await identity('JOSH', 'Italy')
   await advance(0)
   await advance(91)
   await scene('finish')
@@ -557,9 +648,6 @@ async function progression() {
   assert.match(await page.textContent('.points-card'), /Wins 200 points/)
   await capture('points')
   await advance(181)
-  await scene('total')
-  await capture('total')
-  await advance(181)
   await scene('upgrades')
   const balance = () => page.locator('.shop-cash > span').first().textContent()
   assert.equal(await balance(), '200000')
@@ -575,14 +663,15 @@ async function progression() {
   assert.equal(await balance(), '10000')
   await capture('upgrades')
   await press('ArrowDown')
-  await press('Enter')
-  await scene('ready')
-  await advance(61)
-  await scene('nextRace')
-  await capture('race2')
-  await press('Enter')
+  assert.equal(await page.getAttribute('[data-part="5"]', 'aria-label'), 'Level Select')
+  await through('levels')
+  await press('Escape')
+  await scene('upgrades')
+  assert.equal(await balance(), '10000')
+  await press('l')
+  await scene('levels')
+  await through('grid')
   await advance(0)
-  await scene('grid')
   await capture('second-grid')
   assert.equal(await count(),22)
   await press('f')
@@ -598,15 +687,24 @@ async function progression() {
   assert.equal(await count(),22)
   await press('f')
   await advance(90)
+  await press('Space')
+  await advance(1)
+  assert.equal(await count(),21)
+  // Confirming the same track must create a fresh grid from the settled
+  // inventory. Advancing to race 3 prematurely would trigger the timeout.
+  await press('l')
+  await scene('levels')
+  await through('grid')
+  await advance(0)
+  assert.equal(await count(),22)
+  assert.equal(await timer(), '0:00.00')
+  await advance(90)
   for (let i = 0; i < 101 && await page.getAttribute('body','data-scene') === 'race'; i++) await advance(60,15)
   await scene('finish')
-  for (const next of ['podium','points','total','upgrades']) {
-    await press('Enter')
-    await scene(next)
-  }
+  await through('podium','points','upgrades')
   await page.locator('[data-part="5"]').click()
-  await press('Enter')
-  await press('Enter')
+  await scene('levels')
+  await through('grid')
   await advance(0)
   await advance(91)
   await scene('timeout')
@@ -614,8 +712,42 @@ async function progression() {
   await advance(181)
   await scene('upgrades')
   assert.equal(await page.locator('.parts').count(),1)
+  await press('l')
+  await scene('levels')
+  await press('ArrowDown')
+  await through('exitRun')
+  await option(1).click()
+  await scene('modes')
+  await option(0).click()
+  await scene('qualifying')
+  await through('race1','grid')
+  await advance(0)
+  await identity('JOSH', 'Italy')
+  assert.equal(await count(),25)
+  await advance(91)
+  await scene('timeout')
+  await through('upgrades')
+  assert.equal(await balance(), '0')
+  assert.equal(await page.getAttribute('[data-part="5"]', 'aria-label'), 'Retry')
+  await capture('retry')
+  await page.locator('.speed-shop [data-levels]').click()
+  await scene('levels')
+  await press('Escape')
+  await scene('upgrades')
+  await page.locator('[data-part="5"]').click()
+  await scene('ready')
+  await advance(61)
+  await scene('nextRace')
+  assert.ok(await page.getByRole('img', {name:'Race 1', exact:true}).isVisible())
+  await through('grid')
+  await press('l')
+  await scene('levels')
+  await through('grid')
+  await advance(0)
+  await advance(91)
+  await scene('finish') // Free play wins the staged race. Original would time out.
   await page.unroute(match)
-  console.log('CPU win, player podium, points, upgrades, Race 2, inventory reset and timeout passed.')
+  console.log('Original completion, free play, upgrades, inventory reset, timeout, retry and mode switching passed.')
 }
 
 // Substitute only the entry point for solo regression. No public query flag

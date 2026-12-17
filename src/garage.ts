@@ -27,9 +27,43 @@ const bunting = Array.from({length: 34}, (_, index) => {
   </g>`
 }).join('')
 
-export function garageArt(): string {
+// The menu titles share the shop's roof but replace the painted sign. Keep
+// the fluorescent lights on either side and continue the seams to the back.
+function headingArt(heading: string) {
+  const width = Math.min(1190, 690 + heading.length * 36)
+  const stripe = width / 2 + 36
+  const bar = Math.min(190, 740 - stripe)
+  return `<defs>
+    <linearGradient id="pit-roof" x2="0" y2="1">
+      <stop stop-color="#001e02"/><stop offset=".65" stop-color="#003508"/><stop offset="1" stop-color="#001d03"/>
+    </linearGradient>
+    <g id="pit-stripes" stroke="#080a0b" stroke-width="7" paint-order="stroke">
+      <path fill="#ff2114" d="M0 -94H${bar}V-73H0Z"/>
+      <path fill="#fff" d="M0 -57H${bar}V-36H0Z"/>
+      <path fill="#006bff" d="M0 -20H${bar}V1H0Z"/>
+      <path fill="#fffa" stroke="none" d="M0 -94H${bar}V-90H0ZM0 -20H${bar}V-16H0Z"/>
+    </g>
+    <text id="pit-title" text-anchor="middle" textLength="${width}" lengthAdjust="spacingAndGlyphs"
+      font-family="Russo One, sans-serif" font-weight="400" font-size="184" letter-spacing="17">${heading.toUpperCase()}</text>
+  </defs>
+  <path fill="url(#pit-roof)" stroke="#000" stroke-width="6" d="M200 0H1972L1732 322H440Z"/>
+  <path fill="none" stroke="#001403" stroke-width="4"
+    d="M408 0L654 314M615 0L855 314M790 0L940 314M973 0L1030 314M1199 0L1142 314M1382 0L1232 314M1557 0L1317 314M1764 0L1518 314"/>
+  <path fill="#008f22" d="M433 310H1740V322H433Z"/>
+  <path fill="#fff" d="M433 313H1740V317H433Z"/>
+  <g transform="translate(1067 255) skewX(-21)" stroke-linejoin="round">
+    <use href="#pit-stripes" x="${-stripe - bar}"/>
+    <use href="#pit-stripes" x="${stripe}"/>
+    <use href="#pit-title" y="6" stroke="#000" stroke-width="26"/>
+    <use href="#pit-title" stroke="#00932b" stroke-width="21"/>
+    <use href="#pit-title" stroke="#070b0c" stroke-width="16"/>
+    <use href="#pit-title" stroke="#fff" stroke-width="8" fill="#fff"/>
+  </g>`
+}
+
+export function garageArt(heading?: string): string {
   return `<div class="pit-panorama" aria-hidden="true">
-    <svg viewBox="0 48 2172 643" preserveAspectRatio="none">
+    <svg viewBox="0 48 2172 643" preserveAspectRatio="none"${heading ? ' class="pit-menu"' : ''}>
       <defs>
         <image id="pit-shop" width="2172" height="724" href="${workshop}"/>
         <image id="pit-wing" y="24" width="686" height="683" preserveAspectRatio="none" href="${wing}"/>
@@ -50,6 +84,7 @@ export function garageArt(): string {
       <use href="#pit-wing" x="-686"/>
       <use href="#pit-wing" x="2172"/>
       <use href="#pit-shop"/>
+      ${heading ? headingArt(heading) : ''}
       <g fill="url(#pit-trim)">
         <rect x="-16" y="0" width="28" height="667"/>
         <rect x="2160" y="0" width="28" height="667"/>

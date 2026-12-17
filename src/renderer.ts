@@ -69,8 +69,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   scene.add(sun, sun.target)
   const camera = new THREE.OrthographicCamera(-150, 150, 110, -110, 1, 1200)
   createCourse(map)
-  createStadium(map)
   const pennants = createPennants(map)
+  // The selector shares the course, markers and lights, but no race objects.
+  const previewLayer = 1
+  scene.traverse(object => object.layers.enable(previewLayer))
+  createStadium(map)
   const marshal = createMarshal(map)
   const pickup = createPickup(map)
   const trucks = startingGrid.map((_, i) => {
@@ -105,6 +108,46 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   }
   resize()
 
+  let thumbnail: HTMLCanvasElement | undefined
+  function preview(): HTMLCanvasElement {
+    if (thumbnail) return thumbnail
+    // Use a separate camera and framebuffer so opening Level Select mid-race
+    // never moves the live camera, redraws the trucks or resizes their canvas.
+    const view = new THREE.OrthographicCamera(-134, 134, 104, -104, 1, 1200)
+    const center = 128 * Math.SQRT2
+    view.position.set(131, 440, center + 440)
+    view.lookAt(131, 0, center)
+    view.layers.set(previewLayer)
+    const width = 1200, height = 616
+    const target = new THREE.WebGLRenderTarget(width, height, { colorSpace: THREE.SRGBColorSpace, samples: 4 })
+    const pixels = new Uint8Array(width * height * 4)
+    const previous = renderer.getRenderTarget(), planes = renderer.clippingPlanes, alpha = renderer.getClearAlpha()
+    try {
+      renderer.setRenderTarget(target)
+      renderer.setClearAlpha(0)
+      // Trim the buried sections of retaining walls at the stadium floor.
+      renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -20 * Math.SQRT2)]
+      renderer.render(scene, view)
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels)
+    } finally {
+      renderer.setRenderTarget(previous)
+      renderer.setClearAlpha(alpha)
+      renderer.clippingPlanes = planes
+      target.dispose()
+    }
+    const image = new ImageData(width, height)
+    // WebGL rows run from bottom to top.
+    for (let y = 0; y < height; y++) {
+      const start = (height - 1 - y) * width * 4
+      image.data.set(pixels.subarray(start, start + width * 4), y * width * 4)
+    }
+    thumbnail = document.createElement('canvas')
+    thumbnail.width = width
+    thumbnail.height = height
+    thumbnail.getContext('2d')!.putImageData(image, 0, 0)
+    return thumbnail
+  }
+
   function render(s: Race | State, dt: number, debug: boolean, finishTick = 0) {
     // The solo replay fixture supplies only the original player's State.
     const racing = 'trucks' in s
@@ -120,5 +163,5 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     diagnostics(field[0], debug)
     renderer.render(scene, camera)
   }
-  return { resize, render }
+  return { resize, render, preview }
 }

@@ -1,10 +1,10 @@
 # Offroad Remastered
 
-Take the pink #1 trophy truck from Ironman’s Speed Shop to the starting grid at **Fandango**. Race three CPU drivers through the hairpins and over the dirt banks. Each race lasts four laps. Collect cash and nitros, upgrade your truck in the Speed Shop and race Fandango again.
+Take the pink #1 trophy truck from Ironman’s Speed Shop to the starting grid at **Fandango**. Race three CPU drivers through the hairpins and over the dirt banks. Each race lasts four laps. Choose **Level Select** to keep upgrading your truck between races.
 
 ## Tracks
 
-Fandango is the first track in *Ivan “Ironman” Stewart’s Super Off Road* and the only playable course in Offroad Remastered today. The goal is to bring all eight original tracks to the game. Custom tracks may follow.
+Fandango is the first track in *Ivan “Ironman” Stewart’s Super Off Road* and the only playable course in Offroad Remastered today. The goal is to bring all eight original tracks to the game.
 
 ## Run locally
 
@@ -31,10 +31,21 @@ You’ll need Node.js 26, npm, a browser with WebGL 2 and your own copy of the U
 1. Watch the opening credits and title, or press **Enter**, **Space** or click to skip one screen at a time. The first key press or click enables browser audio.
 2. Confirm **1 Player** with **Enter**, **Space** or a click. The other player counts are unavailable.
 3. Type **one to four letters** (A–Z) in the red bay and press **Enter** to finish. You can also click the letters or use the arrow keys and **Enter** to select them. **FINISH** becomes available after the first letter. **Backspace** or the on-screen back arrow deletes a letter.
-4. Pick a country with the arrows and **Enter** or **Space**, or click its flag or name. **Esc** steps back through setup and keeps your edits. The qualifying and Race 1 cards advance automatically.
-5. Once the grid appears, hold **W**. The starter releases the trucks after 1.5 seconds. Drive left across the checkered stripe, then steer **right** as you approach the bottom-left hairpin. Release the throttle to coast into tight turns.
+4. Pick a country with the arrows and **Enter** or **Space**, or click its flag or name. **Esc** steps back through setup and keeps your edits.
+5. Choose a mode with the arrows and **Enter** or **Space**, or click a garage sign.
+6. Once the grid appears, hold **W**. The starter releases the trucks after 1.5 seconds. Drive left across the checkered stripe, then steer **right** as you approach the bottom-left hairpin. Release the throttle to coast into tight turns.
 
 The scoreboard shows each truck’s lap above its remaining nitros, from pink to yellow, purple and silver. The clock shows minutes, seconds and hundredths (`M:SS.00`). Complete the circuit in order and cross the stripe again to advance to lap 2. The bell signals your fourth lap. The first truck to finish that lap ends the race for everyone.
+
+## Game modes
+
+- **Original Game** starts with qualifying and plays the available courses in order. Finishing Fandango currently ends the run, even if a rival wins. After the total points card you return to Game Mode. A timeout sends you to the Speed Shop to retry the same course.
+- **Level Select** shows a miniature of the track. Press **Enter** or click the track to race immediately. After each race, spend your winnings in the Speed Shop and choose **Level Select** again. You keep cash, nitros and upgrades. Points cover one race and difficulty stays at the first-race setting.
+- **Custom Tracks** opens a separate list for player-made courses. It's empty for now.
+
+After setup, press **L** to browse tracks. You can also click **Level Select** while driving, paused or shopping. **Esc** or **Back** returns to the same spot, including a paused race. Choosing a track starts a fresh free-play race, ending any Original Game run. You keep the truck and cash from the last shop and discard pickups from an unfinished race.
+
+To start over with the same name and country, open Level Select during a run and choose **Game Mode** followed by **End Run**. This resets your truck, cash and points.
 
 ## From the podium to the next race
 
@@ -52,7 +63,7 @@ Press **Enter**, **Space** or click to skip one timed screen. In the Speed Shop,
 | T. Spd | $100,000 | Increase the engine speed limit |
 | Shks. | $60,000 | Reduce lift on jumps |
 
-Each permanent part has six levels. Choose **Next Race** to race Fandango again with your remaining money, nitros and upgrades. You can keep racing after a loss. Reload the page to start a fresh session.
+Each permanent part has six levels. Reloading the page clears your driver and session.
 
 ## Driving controls
 
@@ -62,6 +73,7 @@ Each permanent part has six levels. Choose **Next Race** to race Fandango again 
 | A / D or ← / → | Steer relative to the truck’s nose |
 | Space | Use one nitro per press. Tap again to stack boosts. |
 | R | Restart the current race with its starting inventory and discard this attempt’s pickups. |
+| L or Level Select | Browse tracks without losing the current race. During name entry, L types a letter. |
 | Esc | Pause or resume the entire race |
 | F | Toggle physics and collision diagnostics |
 | J or Music button | Open the soundtrack player. During name entry, J types a letter and the music note still works. |
@@ -81,7 +93,7 @@ The game plays NES menu and racing effects over a synthesized truck motor. You h
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Checks setup, driving, grid timing, CPU recovery, contacts, lap scoring, race results, pickups and upgrades. Replays three consecutive solo circuits through 13 checkpoints each. |
+| `npm test` | Checks setup, game modes, driving, grid timing, CPU recovery, contacts, lap scoring, race results, pickups and upgrades. Replays three consecutive solo circuits through 13 checkpoints each. |
 | `npm run test:browser` | Drives the opening, race and solo regression in installed Chrome via Playwright. Saves 4:3 and 16:9 captures in `artifacts/`. Start the dev server first and set `GAME_URL` to its loopback URL if the port differs from 5173. |
 | `npm run build` | Type-checks the project and builds into `dist/`. |
 | `npm run preview` | Serves the production build locally. |

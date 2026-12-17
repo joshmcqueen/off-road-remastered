@@ -30,12 +30,22 @@ test('only selections, movement and edits sound during setup', t => {
   audio.menu('move', false)
   audio.menu('confirm', true)
   assert.deepEqual(cues, ['confirm', 'move', 'type', 'type', 'confirm', 'move', 'confirm'])
+
+  for (const scene of ['modes', 'levels', 'custom', 'exitRun'] as const) {
+    cues.length = 0
+    audio.setScene(scene)
+    audio.menu('move', false)
+    audio.menu('back', true)
+    audio.menu('confirm', true)
+    assert.deepEqual(cues, ['move', 'confirm'])
+  }
 })
 
-test('grid release, any cash winner and the player entering lap 4 sound once per race', t => {
+test('grid release, any cash winner and the player entering the final lap sound once per race', t => {
   const { audio, cues } = listen(t)
-  for (const winner of [2, 0]) {
+  for (const [winner, last] of [[2, 3], [0, 4]]) {
     const race = createRace()
+    race.course = { ...race.course, laps: last }
     audio.setScene('grid')
     audio.update(race, true, false)
     race.grid = 0
@@ -44,13 +54,13 @@ test('grid release, any cash winner and the player entering lap 4 sound once per
     race.trucks[1].nitros--
     race.trucks[1].hits++
     race.contacts = 6
-    race.laps[1] = 4
+    race.laps[1] = last
     race.pickups.collected = { site: pickupSites[0], driver: winner, kind: 'cash', amount: 10000, tick: 1 }
-    for (const lap of [1, 2, 3, 4, 4, 5]) {
+    for (const lap of [1, 2, last - 1, last, last, last + 1]) {
       race.ticks++
       race.laps[0] = lap
       audio.update(race, true, false)
-      assert.deepEqual(cues, lap < 4 ? ['launch', 'cash'] : ['launch', 'cash', 'lap'])
+      assert.deepEqual(cues, lap < last ? ['launch', 'cash'] : ['launch', 'cash', 'lap'])
     }
     race.pickups.collected = { site: pickupSites[1], driver: winner, kind: 'nitro', amount: 1, tick: ++race.ticks }
     audio.update(race, false, false)

@@ -1,8 +1,11 @@
+import type { Course } from './courses.ts'
 import { Effects, type Effect } from './effects.ts'
 import { Score, type Scene } from './music.ts'
 import type { Race } from './race.ts'
 import type { Cue } from './setup.ts'
 import type { State } from './types.ts'
+
+const interactive = new Set<Scene>(['players', 'shop', 'country', 'modes', 'levels', 'custom', 'exitRun', 'upgrades'])
 
 // The only synthesized sound is the looping motor. Speed, throttle and
 // flight still control the pitch of its two uneven exhaust pulses.
@@ -47,9 +50,8 @@ class Mixer {
     limiter.connect(this.master).connect(this.context.destination)
   }
 
-  scene(scene: Scene, winnerCountry?: number) {
-    this.score.scene(scene, winnerCountry)
-    if (scene === 'grid' || scene === 'finish' || scene === 'timeout') this.effects.reset()
+  scene(scene: Scene, winnerCountry?: number, course?: Course) {
+    this.score.scene(scene, winnerCountry, course)
     if (scene === 'race') return
     const now = this.context.currentTime
     this.motor.level.setTargetAtTime(scene === 'grid' ? 0.1 : 0, now, 0.05)
@@ -84,6 +86,7 @@ export class GameAudio {
   private paused = false
   private lap = 1
   private winnerCountry?: number
+  private course?: Course
   private lastImpact = -Infinity
   private hits = 0
   private airborne = false
@@ -94,7 +97,7 @@ export class GameAudio {
     try {
       if (!this.mixer) {
         this.mixer = new Mixer(this.muted)
-        this.mixer.scene(this.scene, this.winnerCountry)
+        this.mixer.scene(this.scene, this.winnerCountry, this.course)
       }
       this.mixer.suspend(this.paused)
     } catch {
@@ -114,8 +117,12 @@ export class GameAudio {
     this.mixer?.mute(muted)
   }
 
-  setScene(scene: Scene, winnerCountry?: number) {
+  setScene(scene: Scene, winnerCountry?: number, course?: Course) {
     this.winnerCountry = winnerCountry
+    this.course = course
+    // Clear race sounds on finish, reset or exit. Let Level Select's beep reach the grid.
+    const leavingTrack = (this.scene === 'grid' || this.scene === 'race') && scene !== 'race'
+    if (leavingTrack || (scene === 'grid' && this.scene !== 'levels')) this.mixer?.effects.reset()
     if (scene === 'grid') {
       this.hits = 0
       this.airborne = false
@@ -124,7 +131,7 @@ export class GameAudio {
     }
     if (this.scene === 'grid' && scene === 'race') this.cue('launch')
     this.scene = scene
-    this.mixer?.scene(scene, winnerCountry)
+    this.mixer?.scene(scene, winnerCountry, course)
   }
 
   cue(name: Effect) {
@@ -135,7 +142,7 @@ export class GameAudio {
     // Setup also returns "back" on Escape and "confirm" for card skips.
     if (cue === 'move' || cue === 'type') this.cue(cue)
     if (cue === 'back' && !changed) this.cue('type')
-    if (cue === 'confirm' && ['players', 'shop', 'country', 'upgrades'].includes(this.scene)) this.cue(cue)
+    if (cue === 'confirm' && interactive.has(this.scene)) this.cue(cue)
   }
 
   update(race: Race, throttle: boolean, usedNitro: boolean) {
@@ -143,7 +150,7 @@ export class GameAudio {
     const player = race.trucks[0]
     const item = race.pickups.collected
     if (item?.tick === race.ticks) this.cue(item.kind === 'cash' ? 'cash' : 'pickup')
-    if (this.lap === 3 && race.laps[0] === 4) this.cue('lap')
+    if (this.lap === race.course.laps - 1 && race.laps[0] === race.course.laps) this.cue('lap')
     this.lap = race.laps[0]
 
     // $D7F9 checks the high bits of the two headings and rolls one chance

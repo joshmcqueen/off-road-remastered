@@ -51,7 +51,10 @@ export function start(solo = false) {
   const jukebox = createJukebox(setMuted)
   const { dialog } = jukebox
   let frozen: Animation[] = []
-  const opening = new Opening()
+  const opening = new Opening(() => {
+    prewarm()
+    return view!.preview()
+  })
   const { setup } = opening
   const hud = new Hud(element('#hud'))
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
@@ -86,7 +89,7 @@ export function start(solo = false) {
     lastFrame = undefined
     redraw = true
     clearInput()
-    audio.suspend(paused || dialog.open || document.hidden)
+    audio.suspend(paused || setup.holdingRace || dialog.open || document.hidden)
   }
 
   function setPaused(value: boolean) {
@@ -100,36 +103,49 @@ export function start(solo = false) {
     document.body.dataset.scene = name
     music.title = name === 'shop' ? 'Original NES soundtrack' : 'Original NES soundtrack (J)'
     const winner = setup.session.result?.order[0]
-    audio.setScene(name, winner === 0 ? setup.country : undefined)
+    audio.setScene(name, winner === 0 ? setup.country : undefined, setup.session.course)
   }
 
-  function showGrid() {
-    if (race.number !== setup.session.number) {
-      seed = newSeed()
-      race = createRace(setup.session, seed)
-    }
+  function showGrid(restart = false) {
+    // A newly selected track can have the same number as the prewarmed race
+    // or the discarded attempt. Only R reuses the previous seed.
+    if (!restart) seed = newSeed()
+    race = createRace(setup.session, seed)
     if (solo) race.grid = 0
     panel.classList.remove('right')
     prewarm()
+    canvas.ariaLabel = race.course.name + ' dirt stadium. Drive the pink truck, facing left on the starting grid.'
     hud.update(race, setup.name, setup.country)
     scene(solo ? 'race' : 'grid')
     setPaused(false)
   }
 
-  function showCard() {
+  function showCard(resuming = false) {
+    if (setup.holdingRace || resuming) {
+      // Keep the live race, manual pause and soundtrack intact under the
+      // picker. Returning to the grid must not fire a second starting signal.
+      resetTime()
+      document.body.dataset.scene = setup.scene === 'grid' && !race.grid ? 'race' : setup.scene
+      opening.render(true)
+      return
+    }
     opening.render(true)
     if (setup.scene === 'grid') {
       showGrid()
       element('#play').animate([{opacity: 0}, {opacity: 1}], 180)
-    } else scene(setup.scene)
+    } else {
+      if (setup.scene === 'modes') setPaused(false)
+      scene(setup.scene)
+    }
   }
 
   function menuAction(action: string | Element) {
     const before = setup.scene
+    const held = setup.holdingRace
     const cue = typeof action === 'string' ? setup.press(action) : opening.click(action)
     if (!cue) return
     audio.menu(cue, setup.scene !== before)
-    if (setup.scene !== before) showCard()
+    if (setup.scene !== before) showCard(held && !setup.holdingRace && cue === 'back')
     else {
       opening.render(false)
       if (cue === 'error') opening.invalid()
@@ -168,14 +184,14 @@ export function start(solo = false) {
     const { code, key, repeat, altKey, ctrlKey, metaKey } = event
     const down = event.type === 'keydown'
     if (down && (altKey || ctrlKey || metaKey || event.isComposing)) return
-    // A key may have been pressed before Tab moved focus to the sound button.
-    // Let the button handle its own activation, but always release driving keys.
+    // Native buttons handle their own activation, but always release driving keys.
     if (!down) {
       controls.change(code, false)
       keycaps.get(code)?.classList.remove('down')
       return
     }
-    if ((event.target === mute || event.target === music) && (key === 'Enter' || key === ' ')) return
+    if (event.target instanceof Element && event.target.matches('#mute, #music, [data-levels], [data-cycle]')
+        && (key === 'Enter' || key === ' ')) return
     if ((code === 'KeyJ' && (dialog.open || setup.scene !== 'shop')) || (dialog.open && code === 'Escape')) {
       event.preventDefault()
       if (!repeat) toggleMusic()
@@ -187,6 +203,11 @@ export function start(solo = false) {
     }
     if (dialog.open) return
     if (!repeat) audio.unlock()
+    if (code === 'KeyL' && setup.scene !== 'shop') {
+      event.preventDefault()
+      if (!repeat && !solo) menuAction('l')
+      return
+    }
     if (setup.scene !== 'grid') {
       if (/^(?:[a-zA-Z_ ]|Enter|Escape|Backspace|Arrow(?:Up|Down|Left|Right))$/.test(key)) {
         event.preventDefault()
@@ -198,8 +219,7 @@ export function start(solo = false) {
     event.preventDefault()
     if (repeat) return
     if (code === 'KeyR') {
-      race = createRace(setup.session, seed)
-      showGrid()
+      showGrid(true)
     } else if (code === 'Escape') {
       setPaused(!paused)
     } else if (code === 'KeyF') {
@@ -275,6 +295,11 @@ export function start(solo = false) {
   })
   element('#scene').addEventListener('click', event => {
     if (event.target instanceof Element) menuAction(event.target)
+  })
+  element('#play').addEventListener('click', event => {
+    if (!solo && setup.scene === 'grid' && event.target instanceof Element && event.target.closest('[data-levels]')) {
+      menuAction('l')
+    }
   })
 
   if (solo) setup.scene = 'grid'

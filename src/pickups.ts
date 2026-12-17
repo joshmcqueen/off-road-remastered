@@ -31,7 +31,7 @@ export function updatePickups(race: Race) {
   if (!p.active) {
     if (race.ticks % 8) return
     const b = random(p)
-    if (b < (race.number < 10 ? 250 : 230)) return
+    if (b < (race.difficulty < 10 ? 250 : 230)) return
     const a = random(p)
     const site = pickupSites[((a + b + 1) & 14) >> 1]
     const roll = ((a - b - 1) ^ Math.floor(race.ticks / 8)) & 15

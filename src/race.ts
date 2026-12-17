@@ -1,4 +1,5 @@
 import { resolveContacts } from './contacts.ts'
+import type { Course } from './courses.ts'
 import { adjustPace, cpuInput, rivalTarget } from './cpu.ts'
 import { advanceLap, distanceToGate } from './laps.ts'
 import { createState, step } from './physics.ts'
@@ -9,6 +10,10 @@ import type { Input, State } from './types.ts'
 
 export interface Race {
   number: number
+  gridId: number
+  mode: Session['mode']
+  course: Course
+  difficulty: number
   trucks: State[]
   laps: number[]
   gates: number[]
@@ -25,17 +30,19 @@ export interface Race {
 const rival = { shocks: 6, tires: 6, acceleration: 6, topSpeed: 6 }
 
 export function createRace(session = new Session(), seed = 1): Race {
+  const difficulty = session.mode === 'free' ? 1 : session.number
   const trucks = startingGrid.map(({ x, y }, i) =>
     createState({ ...world, spawn: { x, y, heading: world.spawn.heading } },
       i ? rival : session.equipment, i ? 25 : session.nitros))
   return {
-    number: session.number, trucks,
+    number: session.number, gridId: session.gridId, mode: session.mode, course: session.course,
+    difficulty, trucks,
     laps: trucks.map(() => 1),
     gates: trucks.map(() => 0),
     cash: trucks.map(() => 0),
     grid: 90, ticks: 0, pickups: createPickups(seed), contacts: 0,
     pace: [0, 48, 48, 48],
-    catchUp: session.number >= 15 ? 72 : session.catchUp,
+    catchUp: difficulty >= 15 ? 72 : session.catchUp,
   }
 }
 
@@ -61,7 +68,7 @@ export function stepRace(race: Race, input: Input) {
   trucks.forEach((truck, i) => {
     const next = advanceLap(gates[i], previous[i], truck)
     if (next < gates[i]) {
-      if (laps[i] === 4) finished.push(i)
+      if (laps[i] === race.course.laps) finished.push(i)
       else laps[i]++
     }
     gates[i] = next

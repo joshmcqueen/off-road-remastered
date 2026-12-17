@@ -11,6 +11,7 @@ function setLabel(element: Element, value: string) {
 }
 
 export class Hud {
+  private course: HTMLElement
   private driver: HTMLElement
   private badge: HTMLElement
   private cash: HTMLElement
@@ -32,7 +33,7 @@ export class Hud {
       <div class="hud-pennant">
         <div class="hud-course">
           <div class="hud-trucks">${truckIcon('#ff138d').repeat(3)}</div>
-          <h1>Fandango</h1>
+          <h1></h1>
         </div>
         <div class="hud-id">
           <div class="hud-badge"></div>
@@ -48,6 +49,7 @@ export class Hud {
         <span role="timer" id="timer" aria-label="Elapsed minutes, seconds and hundredths"></span>
       </div>`
     const get = (selector: string) => root.querySelector<HTMLElement>(selector)!
+    this.course = get('.hud-course h1')
     this.driver = get('#driver')
     this.badge = get('.hud-badge')
     this.cash = get('#cash')
@@ -57,6 +59,7 @@ export class Hud {
   }
 
   update(race: Race, name: string, country: number) {
+    setLabel(this.course, race.course.name)
     setLabel(this.driver, name)
     if (this.country !== country) {
       this.country = country

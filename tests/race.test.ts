@@ -5,6 +5,7 @@ import { createState, step } from '../src/physics.ts'
 import { createRace, stepRace } from '../src/race.ts'
 import { isDrivable, pickupSites, world } from '../src/track.ts'
 import { updatePickups } from '../src/pickups.ts'
+import { Session } from '../src/session.ts'
 import drive from './drive.json' with { type: 'json' }
 
 const idle = { throttle: false, left: false, right: false, nitro: false }
@@ -104,9 +105,11 @@ test('each projected pickup is reachable, survives a high jump and pays only onc
 })
 
 test('spawn cadence, increasing prizes, later frequency and persistent unclaimed items', () => {
-  function spawns(number: number) {
-    const race = createRace()
-    race.number = number
+  function spawns(number: number, free = false) {
+    const session = new Session()
+    session.number = number
+    if (free) session.selectCourse(session.course)
+    const race = createRace(session)
     const found: Record<string, number[]> = { cash: [], nitro: [] }
     for (race.ticks = 1; race.ticks < 6000; race.ticks++) {
       updatePickups(race)
@@ -119,6 +122,7 @@ test('spawn cadence, increasing prizes, later frequency and persistent unclaimed
     return found
   }
   const early = spawns(1), late = spawns(10)
+  assert.deepEqual(spawns(10, true), early)
   assert.ok(early.cash.length < late.cash.length && early.nitro.length < late.nitro.length)
   assert.deepEqual(late.cash.slice(0,6), [10000,20000,30000,40000,50000,50000])
   assert.deepEqual(late.nitro.slice(0,10), [1,2,3,4,5,6,7,8,9,9])
@@ -128,6 +132,38 @@ test('spawn cadence, increasing prizes, later frequency and persistent unclaimed
   const item = race.pickups.active
   for (let i = 0; i < 200; i++) updatePickups(race)
   assert.equal(race.pickups.active, item)
+})
+
+test('Level Select keeps first-race rival pace after a long winning streak', () => {
+  const s = new Session()
+  s.selectCourse(s.course)
+  for (let i = 0; i < 14; i++) {
+    const win = createRace(s)
+    win.order = [0,1,2,3]
+    s.settle(win)
+    s.selectCourse(s.course)
+  }
+  const free = createRace(s)
+  assert.equal(free.number, 15)
+  const first = createRace()
+  for (const race of [free, first]) {
+    race.grid = 0
+    for (let tick = 0; tick < 8; tick++) stepRace(race, idle)
+  }
+  assert.equal(free.catchUp, first.catchUp)
+  assert.deepEqual(free.pace, first.pace)
+})
+
+test('the selected course determines the final lap', () => {
+  const s = new Session()
+  s.selectCourse({ ...s.course, laps: 1 })
+  const r = createRace(s)
+  r.grid = 0
+  r.gates[0] = 12
+  r.trucks[0].x = 122
+  r.trucks[0].speed = 55
+  stepRace(r, idle)
+  assert.equal(r.order?.[0], 0)
 })
 
 test('fourth stripe freezes the field and resolves a tie by slot, then gate progress', () => {

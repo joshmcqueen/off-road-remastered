@@ -35,5 +35,13 @@ export default defineConfig({
       })
     },
   }],
-  build: { outDir: localPath('./dist'), emptyOutDir: true, chunkSizeWarningLimit: 700 },
+  build: {
+    outDir: localPath('./dist'),
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 700,
+    // Keep the 3D engine cacheable across menu and course updates.
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules\/three\// }] } },
+    },
+  },
 })
