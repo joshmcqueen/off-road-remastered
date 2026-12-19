@@ -7,6 +7,7 @@ The first playable version is Git commit `fc0cde8`. Its [screenshot of Fandango]
 | Goal | Start here | Also check |
 | --- | --- | --- |
 | Change the loading screen or About | [index.html](../src/index.html), [loading.css](../src/loading.css), [about.css](../src/about.css) | [Startup assets](../src/loading.ts), [game input and pause](../src/game.ts). Vite inserts the version from `package.json` into both screens. |
+| Change the link preview | [Rio Trio gameplay image](../src/art/rio-trio-race.jpg), [index.html](../src/index.html) | Keep the 1200 × 630 frame focused on the trucks. [Vite](../vite.config.ts) adds the public site origin to the Open Graph and X card URLs. Check the final image URL in `dist/index.html` after building. |
 | Change a card or setup input | [setup.ts](../src/setup.ts), [opening.ts](../src/opening.ts) | The art modules and matching CSS for [credits](../src/credits.ts), [title](../src/title.ts), [players](../src/cards.ts), [shop](../src/shop.ts) and [country](../src/country.ts) |
 | Change Level Select | [menus.ts](../src/menus.ts), [courses.ts](../src/courses.ts) | [Session](../src/session.ts) tracks the current course. [Garage](../src/garage.ts) draws the header. [course-art.mjs](../scripts/course-art.mjs) generates the previews. |
 | Change a driving key or update the HUD | [game.ts](../src/game.ts), [index.html](../src/index.html), [hud.ts](../src/hud.ts) | [controls.ts](../src/controls.ts), [style.css](../src/style.css), [hud.css](../src/hud.css) and the browser test's DOM selectors |

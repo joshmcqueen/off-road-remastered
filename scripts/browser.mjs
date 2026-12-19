@@ -55,6 +55,24 @@ const platform = id => page.locator(`[data-platform="${id}"]`)
 const choices = page.locator('#scene [data-course]')
 const card = course => page.locator(`#scene [data-course="${course.id}"]`)
 
+async function sharePreview() {
+  const meta = key => page.locator(`meta[property="${key}"], meta[name="${key}"]`).getAttribute('content')
+  const site = new URL(await meta('og:url'))
+  const image = new URL(await meta('og:image'))
+  assert.equal(site.protocol, 'https:')
+  assert.equal(image.origin, site.origin)
+  assert.equal(await meta('twitter:card'), 'summary_large_image')
+  assert.equal(await meta('twitter:image'), image.href)
+  // Test the local file without contacting the live site.
+  const size = await page.evaluate(async path => {
+    const img = new Image()
+    img.src = path
+    await img.decode()
+    return [img.naturalWidth, img.naturalHeight]
+  }, image.pathname)
+  assert.deepEqual(size, [Number(await meta('og:image:width')), Number(await meta('og:image:height'))])
+}
+
 async function through(...scenes) {
   for (const next of scenes) {
     await press('Enter')
@@ -84,6 +102,7 @@ async function alternate() {
     return progress.max > 1 && progress.value === progress.max - 1
   })
   await scene('loading')
+  await sharePreview()
   assert.equal(await page.textContent('#loading .version'), 'Version ' + version)
   assert.equal(new Set(sounds).size, 19 + 10)
   assert.ok(await page.locator('#start').isHidden())

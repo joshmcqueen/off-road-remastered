@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import pkg from './package.json' with { type: 'json' }
 
 const localPath = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
+const siteOrigin = 'https://offroad-remastered.joshmcqueen.chatgpt.site'
 
 export default defineConfig({
   root: localPath('./src'),
@@ -17,8 +18,11 @@ export default defineConfig({
     },
   },
   plugins: [{
-    name: 'game-version',
-    transformIndexHtml: html => html.replaceAll('__GAME_VERSION__', pkg.version.replace(/\.0$/, '')),
+    name: 'game-metadata',
+    transformIndexHtml: html => html
+      .replaceAll('__GAME_VERSION__', pkg.version.replace(/\.0$/, ''))
+      // Prefix only the social URLs. Vite resolves the image filename after this hook.
+      .replace(/("(?:og:url|og:image|twitter:image)"\s+content=")/g, `$1${siteOrigin}`),
   }, {
     name: 'private-media',
     enforce: 'pre',
